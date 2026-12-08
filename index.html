@@ -81,7 +81,7 @@ const pl=new THREE.Group(),P=(g,c,x,y,z)=>{const m=new THREE.Mesh(g,M({color:c})
 P(new THREE.CylinderGeometry(.17,.2,.4,12),'#3b6fd4',0,.38,0);P(new THREE.SphereGeometry(.15,16,12),'#ffd5a8',0,.75,0);P(new THREE.SphereGeometry(.165,16,8,0,Math.PI*2,0,Math.PI/2),'#d9422b',0,.8,0);
 P(new THREE.BoxGeometry(.08,.2,.08),'#5b3a22',-.07,.1,0);P(new THREE.BoxGeometry(.08,.2,.08),'#5b3a22',.07,.1,0);P(new THREE.SphereGeometry(.02,6,5),'#111',-.06,.77,.14);P(new THREE.SphereGeometry(.02,6,5),'#111',.06,.77,.14);scene.add(pl);
 /* ---- kontrol ---- */
-const WALK=2.6,WALK_OLD=4.6;/* kecepatan jalan (grid/detik); ubah WALK kalau mau lebih cepat/lambat */
+const WALK=2.6,RUN=4.6,WALK_OLD=4.6;/* kecepatan jalan (grid/detik); ubah WALK kalau mau lebih cepat/lambat */
 let px=SX+.5,py=SY+.5,pz=0,fa=0,moving=0,vec=null,jv=null,ox=0,oy=0,tgt=new THREE.Vector3(px,0,py);const keys={};
 const hud=document.getElementById('sc'),upd=()=>hud.textContent=(got>=total?'🎉 ':'🌼 ')+got+'/'+total+(got>=total?' Semua terkumpul!':'');upd();
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
@@ -91,7 +91,7 @@ cv.onpointermove=e=>{if(bm){const c=pickC(e);ghost(c);if(bdown&&c&&(!lc||c.i!=lc
 function blocked(x,y,cur){const i=Math.floor(x),j=Math.floor(y);if(i<0||j<0||i>=N||j>=N)return true;const t=T[j][i];if(t==3||t==4||t==5)return true;const o=O[j][i];if(o&&o.b)return true;return Hh[j][i]>cur+1}
 function free(x,y){const cur=Hh[Math.floor(py)][Math.floor(px)],r=.2;return![[-r,-r],[r,-r],[-r,r],[r,r]].some(([a,b])=>blocked(x+a,y+b,cur))}
 function step(dt){let a=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),b=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);const v=jv||vec;if(v&&(v[0]||v[1])){a=v[0];b=v[1]}
-moving=a||b;if(a)sf=a>0?1:-1;if(moving){let tx=a+b,ty=b-a;const l=Math.hypot(tx,ty);tx/=l;ty/=l;fa=Math.atan2(tx,ty);const m=Math.min(1,Math.hypot(a,b))*WALK*dt;if(free(px+tx*m,py))px+=tx*m;if(free(px,py+ty*m))py+=ty*m}
+moving=a||b;if(a)sf=a>0?1:-1;let spd=WALK;gait=0;if(moving){const mg=Math.hypot(a,b),jo=v&&v===jv,run=jo?mg>=.9:(!v&&(keys.ShiftLeft||keys.ShiftRight));gait=run?2:1;spd=run?RUN:WALK*(jo?Math.min(1,mg/.9):1);let tx=a+b,ty=b-a;const l=Math.hypot(tx,ty);tx/=l;ty/=l;fa=Math.atan2(tx,ty);const m=spd*dt;if(free(px+tx*m,py))px+=tx*m;if(free(px,py+ty*m))py+=ty*m}
 const i=Math.floor(px),j=Math.floor(py);pz+=(Hh[j][i]*HU-pz)*Math.min(1,dt*14);const o=O[j][i];if(o&&o.p){O[j][i]=null;scene.remove(o.m);items.splice(items.indexOf(o.m),1);got++;upd()}}
 /* ---- joystick analog ---- */
 const joy=document.getElementById('joy'),knob=document.getElementById('knob');
@@ -139,7 +139,7 @@ xb.onclick=()=>{if(cs)scene.remove(cs);cs=null;pl.visible=true;blob.visible=fals
 fin.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{await loadChar(r.result);if(cs){try{localStorage.setItem('iso3d_char',r.result)}catch(x){hint('Karakter aktif, tapi terlalu besar untuk disimpan')}}};r.readAsDataURL(f);e.target.value=''};
 try{const sv=localStorage.getItem('iso3d_char');if(sv)loadChar(sv)}catch(e){}
 /* ---- karakter GLB (karakter/karakter.glb) ---- */
-const GLB='karakter/karakter.glb',CHAR_H=1.0,YAW=0;let mixer=null,aW=null,aI=null,was=-1,chr=null,chrS=null,idleK=0;
+const GLB='karakter/karakter.glb',CHAR_H=1.0,YAW=0;let mixer=null,aW=null,aI=null,aR=null,gait=0,was=-1,chr=null,chrS=null,idleK=0;
 const GL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GL.setMeshoptDecoder(MeshoptDecoder);
 GL.load(GLB,gl=>{hint('Analog kiri bawah / WASD untuk jalan · 🔨 untuk membangun');const m=gl.scene;gl.animations.forEach(c=>{c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name))});m.traverse(o=>{if(o.isMesh){o.castShadow=o.geometry.attributes.position.count>1500;o.receiveShadow=true;o.frustumCulled=false}});
 const SB=()=>{m.updateMatrixWorld(true);const bx=new THREE.Box3(),v=new THREE.Vector3();m.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.update();const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=3){o.boneTransform(i,v);bx.expandByPoint(v.applyMatrix4(o.matrixWorld))}}});return bx.isEmpty()?new THREE.Box3().setFromObject(m):bx};
@@ -148,11 +148,15 @@ let b=SBb;m.scale.setScalar(CHAR_H/((b.max.y-b.min.y)||1));m.updateMatrixWorld(t
 pl.children.forEach(c=>c.visible=false);pl.add(m);chr=m;chrS=m.scale.clone();
 if(gl.animations.length){mixer=new THREE.AnimationMixer(m);const f=re=>gl.animations.find(a=>re.test(a.name)),w=f(/walk|jalan|run|lari/i)||gl.animations[0],i=f(/idle|diam|stand/i);aW=mixer.clipAction(w);aW.timeScale=WALK/WALK_OLD;if(i&&i!==w)aI=mixer.clipAction(i);loadIdle(m)}},e=>{if(e.total)hint('Memuat karakter '+Math.round(e.loaded/e.total*100)+'%')},()=>hint('Gagal memuat karakter/karakter.glb (buka lewat GitHub Pages/server, bukan file://)'));
 /* idle: kalau ada karakter/idle.glb (animasi idle dgn rangka sama, mis. dari Mixamo) dipakai; kalau tidak, idle prosedural (napas + goyang) */
-function loadIdle(m){if(aI)return;const L=new THREE.GLTFLoader();if(window.MeshoptDecoder)L.setMeshoptDecoder(MeshoptDecoder);
-L.load('karakter/idle.glb',g=>{if(!g.animations.length)return;const c=g.animations[0];c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name));aI=mixer.clipAction(c);was=-1},undefined,()=>{})}
+function loadIdle(m){const ld=(f,cb)=>{const L=new THREE.GLTFLoader();if(window.MeshoptDecoder)L.setMeshoptDecoder(MeshoptDecoder);
+L.load(f,g=>{if(!g.animations.length)return;const c=g.animations[0];c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name));cb(mixer.clipAction(c));was=-1},undefined,()=>{})};
+if(!aI)ld('karakter/idle.glb',x=>aI=x);ld('karakter/running.glb',x=>aR=x)}
 function idleFx(t,dt){if(!chr)return;const on=(!moving&&!aI)?1:0;idleK+=(on-idleK)*Math.min(1,dt*6);
 const k=idleK,br=Math.sin(t*2.2)*.014*k;chr.scale.set(chrS.x*(1-br*.5),chrS.y*(1+br),chrS.z*(1-br*.5));chr.rotation.z=Math.sin(t*1.1)*.018*k;chr.rotation.x=Math.sin(t*1.7+1)*.01*k}
-function anim(){const m=moving?1:0;if(m===was)return;was=m;if(m){aW.reset().fadeIn(.15).play();if(aI)aI.fadeOut(.15)}else if(aI){aI.reset().fadeIn(.15).play();aW.fadeOut(.15)}else{aW.play();aW.paused=true;aW.time=0}}
+function anim(){const g=gait;if(g===was)return;was=g;const on=g==2?(aR||aW):g==1?aW:aI;
+aW.timeScale=(g==2&&!aR)?RUN/WALK_OLD:WALK/WALK_OLD;
+[aW,aI,aR].forEach(x=>{if(x&&x!==on)x.fadeOut(.15)});
+if(on)on.reset().fadeIn(.15).play();else{aW.reset().setEffectiveWeight(1).play();aW.paused=true;aW.time=0}}
 /* ---- zoom: tombol +/-, roda mouse, cubit 2 jari, tombol keyboard + / - ---- */
 let zoom=1;const setZ=v=>{zoom=Math.max(.6,Math.min(2.6,v))};
 document.getElementById('zin').onclick=()=>setZ(zoom*1.25);document.getElementById('zout').onclick=()=>setZ(zoom/1.25);
