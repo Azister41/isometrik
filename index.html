@@ -140,7 +140,7 @@ try{const sv=localStorage.getItem('iso3d_char');if(sv)loadChar(sv)}catch(e){}
 /* ---- karakter GLB (karakter/karakter.glb) ---- */
 const GLB='karakter/karakter.glb',CHAR_H=1.0,YAW=0;let mixer=null,aW=null,aI=null,was=-1;
 const GL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GL.setMeshoptDecoder(MeshoptDecoder);
-GL.load(GLB,gl=>{hint('Analog kiri bawah / WASD untuk jalan · 🔨 untuk membangun');const m=gl.scene;gl.animations.forEach(c=>{c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name))});m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});
+GL.load(GLB,gl=>{hint('Analog kiri bawah / WASD untuk jalan · 🔨 untuk membangun');const m=gl.scene;gl.animations.forEach(c=>{c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name))});m.traverse(o=>{if(o.isMesh){o.castShadow=o.geometry.attributes.position.count>1500;o.receiveShadow=true;o.frustumCulled=false}});
 const SB=()=>{m.updateMatrixWorld(true);const bx=new THREE.Box3(),v=new THREE.Vector3();m.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.update();const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=3){o.boneTransform(i,v);bx.expandByPoint(v.applyMatrix4(o.matrixWorld))}}});return bx.isEmpty()?new THREE.Box3().setFromObject(m):bx};
 if(gl.animations.length){const tm=new THREE.AnimationMixer(m);tm.clipAction(gl.animations[0]).play();tm.update(0);var SBb=SB();tm.stopAllAction();tm.uncacheRoot(m)}else var SBb=SB();
 let b=SBb;m.scale.setScalar(CHAR_H/((b.max.y-b.min.y)||1));m.updateMatrixWorld(true);if(gl.animations.length){const tm=new THREE.AnimationMixer(m);tm.clipAction(gl.animations[0]).play();tm.update(0);b=SB();tm.stopAllAction();tm.uncacheRoot(m)}else b=SB();m.position.set(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);
