@@ -138,9 +138,9 @@ xb.onclick=()=>{if(cs)scene.remove(cs);cs=null;pl.visible=true;blob.visible=fals
 fin.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{await loadChar(r.result);if(cs){try{localStorage.setItem('iso3d_char',r.result)}catch(x){hint('Karakter aktif, tapi terlalu besar untuk disimpan')}}};r.readAsDataURL(f);e.target.value=''};
 try{const sv=localStorage.getItem('iso3d_char');if(sv)loadChar(sv)}catch(e){}
 /* ---- karakter GLB (karakter/karakter.glb) ---- */
-const GLB='karakter/karakter.glb',CHAR_H=1.1,YAW=0;let mixer=null,aW=null,aI=null,was=-1;
+const GLB='karakter/karakter.glb',CHAR_H=1.0,YAW=0;let mixer=null,aW=null,aI=null,was=-1;
 const GL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GL.setMeshoptDecoder(MeshoptDecoder);
-GL.load(GLB,gl=>{hint('Analog kiri bawah / WASD untuk jalan · 🔨 untuk membangun');const m=gl.scene;m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});
+GL.load(GLB,gl=>{hint('Analog kiri bawah / WASD untuk jalan · 🔨 untuk membangun');const m=gl.scene;gl.animations.forEach(c=>{c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name))});m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});
 let b=new THREE.Box3().setFromObject(m);m.scale.setScalar(CHAR_H/((b.max.y-b.min.y)||1));b=new THREE.Box3().setFromObject(m);m.position.set(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);
 pl.children.forEach(c=>c.visible=false);pl.add(m);
 if(gl.animations.length){mixer=new THREE.AnimationMixer(m);const f=re=>gl.animations.find(a=>re.test(a.name)),w=f(/walk|jalan|run|lari/i)||gl.animations[0],i=f(/idle|diam|stand/i);aW=mixer.clipAction(w);if(i&&i!==w)aI=mixer.clipAction(i)}},e=>{if(e.total)hint('Memuat karakter '+Math.round(e.loaded/e.total*100)+'%')},()=>hint('Gagal memuat karakter/karakter.glb (buka lewat GitHub Pages/server, bukan file://)'));
