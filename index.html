@@ -88,7 +88,7 @@ const cobMat=M({map:brickT(220,5,48)}),waterMat=M({map:brickT(205,35,62),color:'
 /* ---- rumah baru building/rumah2-5.glb ---- */
 const HOUSE_SPOTS=[
  {k:'c_rumah1',file:'building/rumah1.glb',name:'Rumah 1',i:-99,j:-99,yaw:0},
- {k:'c_rumah2',file:'building/rumah2.glb',name:'Rumah 2',i:6,j:20,yaw:90},
+ {k:'c_rumah2',file:'building/rumah2.glb',name:'Rumah 2',i:6,j:20,yaw:0},
  {k:'c_rumah3',file:'building/rumah3.glb',name:'Rumah 3',i:4,j:12,yaw:90},
  {k:'c_rumah4',file:'building/rumah4.glb',name:'Rumah 4',i:17,j:9,yaw:180},
  {k:'c_rumah5',file:'building/rumah5.glb',name:'Rumah 5',i:20,j:21,yaw:270},
@@ -184,10 +184,12 @@ function canPlace(k,i,j,s){return!whyNot(k,i,j,s)}
 const FN=[[1,0],[-1,0],[0,1],[0,-1]];
 function connMask(i,j,r){let m=0;FN.forEach(([a,b],n)=>{const o=(O[j+b]||[])[i+a];if(o&&o.kk=='fence')m|=1<<n});return m||(r&1?12:3)}
 function refreshConn(i,j){[[0,0],...FN].forEach(([a,b])=>{const x=i+a,y=j+b,o=(O[y]||[])[x];if(o&&o.kk=='fence'){const m=connMask(x,y,o.r);if(m!==o.mk){scene.remove(o.bm);const g=mkB('fence',m);g.position.copy(o.bm.position);scene.add(g);o.bm=g;o.mk=m}}})}
+const glowM=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,2,32,32,31);q.addColorStop(0,'rgba(255,214,140,1)');q.addColorStop(.4,'rgba(255,170,70,.45)');q.addColorStop(1,'rgba(255,150,40,0)');x.fillStyle=q;x.fillRect(0,0,64,64);return new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.25})})();
+const isHK=k=>k.slice(0,7)=='c_rumah';
 function place(k,i,j,rec=1,r=0){const s=sizeOf(k);if(rec&&builds.length>=MAXB){hint('Batas '+MAXB+' bangunan tercapai');return}if(!canPlace(k,i,j,s))return;const mk=k=='fence'?connMask(i,j,r):0,g=mkB(k,mk);g.rotation.y=k=='fence'?0:r*Math.PI/2;g.position.set(i+s/2,Hh[j][i]*HU,j+s/2);scene.add(g);
 const o={bm:g,u:1,kk:k,r,mk,b:(k!='floor'&&k!='bridge')?1:0,br:k=='bridge'?1:0,i,j,s};
 if(rec){g.scale.setScalar(.8);pops.push([g,performance.now()]);if(!rp){navigator.vibrate&&navigator.vibrate(12);cur&&cur.push({t:'add',k,i,j,r})}}
-sfx('build');if(k=='lamp')lamps.push({x:i+.5,y:Hh[j][i]*HU+.85,z:j+.5,o});for(let a=0;a<s;a++)for(let b=0;b<s;b++){O[j+b][i+a]=o;gcell(i+a,j+b)}if(k=='fence')refreshConn(i,j);if(rec){builds.push({k,i,j,r});saveB()}}
+sfx('build');if(k=='lamp')lamps.push({x:i+.5,y:Hh[j][i]*HU+.85,z:j+.5,o});else if(isHK(k)){const F=[[0,1],[1,0],[0,-1],[-1,0]][r&3],d=.9*((MSET.c[k]||{}).s||1.5)+.15,sp=new THREE.Sprite(glowM);sp.scale.set(1.7,1.7,1);sp.position.set(0,.8,d);g.add(sp);lamps.push({x:i+s/2+F[0]*d,y:Hh[j][i]*HU+.9,z:j+s/2+F[1]*d,o})}for(let a=0;a<s;a++)for(let b=0;b<s;b++){O[j+b][i+a]=o;gcell(i+a,j+b)}if(k=='fence')refreshConn(i,j);if(rec){builds.push({k,i,j,r});saveB()}}
 function popTick(now){for(let n=pops.length-1;n>=0;n--){const[g,t0]=pops[n],q=Math.min(1,(now-t0)/160);g.scale.setScalar(.8+.2*(1-(1-q)*(1-q)));if(q>=1)pops.splice(n,1)}}
 function removeAt(i,j){if(delWorld(i,j))return;const o=(O[j]||[])[i];if(!o||!o.u)return;if(cur&&!rp)cur.push({t:'rem',k:o.kk,i:o.i,j:o.j,r:o.r});lamps=lamps.filter(l=>l.o!==o);sfx('del');scene.remove(o.bm);for(let a=0;a<o.s;a++)for(let b=0;b<o.s;b++){O[o.j+b][o.i+a]=null;gcell(o.i+a,o.j+b)}builds=builds.filter(x=>!(x.i==o.i&&x.j==o.j));if(o.kk=='fence')refreshConn(o.i,o.j);saveB()}
 let SAVED={got:[],builds:[],dels:[]},col=[];try{const r=localStorage.getItem('iso3d_v2');if(r){const o=JSON.parse(r);if(o&&o.v==2)SAVED=o}else{SAVED.builds=JSON.parse(localStorage.getItem('iso3d_builds')||'[]');SAVED.dels=JSON.parse(localStorage.getItem('iso3d_dels')||'[]')}}catch(e){}
@@ -195,9 +197,9 @@ let QS=Object.assign({s:0,spent:0,unl:[]},SAVED.q||{});
 function saveAll(){if(window.__rs)return;try{localStorage.setItem('iso3d_v2',JSON.stringify({v:2,got:col,builds,dels,q:QS}))}catch(e){}}
 let sbT=0;const saveB=()=>{clearTimeout(sbT);sbT=setTimeout(saveAll,500)};addEventListener('pagehide',()=>{clearTimeout(sbT);saveAll()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(sbT);saveAll()}});
 let pend=[],MSET={npc:{s:1,yaw:0,y:0},c:{}};try{const o=JSON.parse(localStorage.getItem('iso3d_models')||'{}');if(o.npc)Object.assign(MSET.npc,o.npc);if(o.c)MSET.c=o.c}catch(e){}
-HOUSE_SPOTS.forEach(s=>{if(!MSET.c[s.k])MSET.c[s.k]={name:s.name,size:2,s:1,yaw:s.yaw,y:0};});
-const msSave=()=>{try{localStorage.setItem('iso3d_models',JSON.stringify(MSET))}catch(e){}},isC=k=>k[0]=='c'&&k[1]=='_',sizeOf=k=>k=='house'?2:(isC(k)?(MSET.c[k]||{}).size||1:1);
-function loadB(){try{const a=(SAVED.builds||[]);a.forEach(b=>{if(isC(b.k))pend.push(b);else place(b.k,b.i,b.j,0,b.r|0)});builds=a.filter(b=>pend.includes(b)||((O[b.j]||[])[b.i]||{}).u)}catch(e){}}
+const hvMig={};HOUSE_SPOTS.forEach(s=>{const c=MSET.c[s.k];if(!c||c.hv!==2){hvMig[s.k]=1;MSET.c[s.k]={name:s.name,size:2,s:1.5,yaw:0,y:0,hv:2}}}); /* s=skala rumah, yaw=koreksi arah model, hadap per-rumah = HOUSE_SPOTS.yaw */
+const msSave=()=>{try{localStorage.setItem('iso3d_models',JSON.stringify(MSET))}catch(e){}},isC=k=>k[0]=='c'&&k[1]=='_',sizeOf=k=>k=='house'?2:(isC(k)?(MSET.c[k]||{}).size||1:1);msSave();
+function loadB(){try{const a=(SAVED.builds||[]);a.forEach(b=>{if(hvMig[b.k]){const sp=HOUSE_SPOTS.find(x=>x.k==b.k);if(sp)b.r=(((sp.yaw%360)+360)%360/90)|0}});a.forEach(b=>{if(isC(b.k))pend.push(b);else place(b.k,b.i,b.j,0,b.r|0)});builds=a.filter(b=>pend.includes(b)||((O[b.j]||[])[b.i]||{}).u)}catch(e){}}
 const act=c=>{if(!c)return;sd=40;mmD=1;bsel=='del'?removeAt(c.i,c.j):place(bsel,c.i,c.j,1,brot)};
 const rc=new THREE.Raycaster(),mv=new THREE.Vector2(),tm=[];
 function pickC(e){if(e.type=='pointermove'&&Math.abs(e.clientX-pcx)+Math.abs(e.clientY-pcy)<4)return pcr;pcx=e.clientX;pcy=e.clientY;return pcr=pickC0(e)}
@@ -352,20 +354,19 @@ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const o=O[j][i];if(o&&o.p){mmX.fillStyl
 if(npc&&QS.s<QUESTS.length){mmX.fillStyle='#ffe14a';mmX.strokeStyle='#000';mmX.lineWidth=.8;mmX.beginPath();mmX.arc(npc.x*c,npc.z*c,c*.7,0,6.2832);mmX.fill();mmX.stroke()}
 mmX.translate(px*c,py*c);mmX.rotate(-fa);mmX.fillStyle='#fff';mmX.strokeStyle='#123';mmX.lineWidth=1;mmX.beginPath();mmX.moveTo(0,c*1.5);mmX.lineTo(-c,-c);mmX.lineTo(0,-c*.4);mmX.lineTo(c,-c);mmX.closePath();mmX.fill();mmX.stroke();mmX.restore()}
 /* ---- NPC & misi ---- */
-const NPCN='Pak Tani',QUESTS=[{n:5,r:'bench',rn:'Bangku 🪑',t:'Halo! Bisa bantu aku? Kumpulkan 5 bunga untukku, nanti kuberi bangku untuk dibangun.'},{n:10,r:'bridge',rn:'Jembatan 🌉',t:'Terima kasih! Sekarang aku butuh 10 bunga lagi. Hadiahnya jembatan untuk menyeberangi kolam.'}];
+const NPCN='Aya',QUESTS=[{n:5,r:'bench',rn:'Bangku 🪑',t:'Halo! Bisa bantu aku? Kumpulkan 5 bunga untukku, nanti kuberi bangku untuk dibangun.'},{n:10,r:'bridge',rn:'Jembatan 🌉',t:'Terima kasih! Sekarang aku butuh 10 bunga lagi. Hadiahnya jembatan untuk menyeberangi kolam.'}];
 function refreshBP(){renderBP()}
 let npc=null,npcM=null,npcMix=null,npcIdle=null,npcWave=null,dlgOn=false;
 let npcHouseG=null,npcHouseM=null;
 function setupNpcHouse(gl){if(!npcHouseG||npcHouseM===gl.scene)return;fitModel(gl,'w',1.8);while(npcHouseG.children.length)npcHouseG.remove(npcHouseG.children[0]);npcHouseM=gl.scene;npcHouseG.add(npcHouseM);}
 const npcMk=new THREE.Mesh(new THREE.OctahedronGeometry(.1).scale(1,1.4,1),M({color:'#ffe14a',emissive:'#ffcc00',emissiveIntensity:.8}));npcMk.visible=false;scene.add(npcMk);
-(function(){const ok=(i,j)=>{if(i<1||j<1||i>N-4||j>N-4)return false;const h=Hh[j][i];for(let a=0;a<3;a++)for(let b=0;b<3;b++){const x=i+a,y=j+b;if(T[y][x]!==0||(O[y][x]&&!O[y][x].k)||Hh[y][x]!==h)return false}return true};
-let best=null,bd=1e9;for(let j=0;j<N-3;j++)for(let i=0;i<N-3;i++){const d=Math.hypot(i+1-SX,j+1-SY);if(d>=4&&d<bd&&ok(i,j)){bd=d;best=[i,j]}}if(!best){console.warn('[npc] tidak ada lahan datar untuk rumah NPC');return}
-const [i,j]=best;for(let a=0;a<3;a++)for(let b=0;b<3;b++)if(O[j+b][i+a]&&O[j+b][i+a].k)delWorld(i+a,j+b,0);
-const y=Hh[j][i]*HU;const hg=new THREE.Group();hg.position.set(i+1,y,j+1);scene.add(hg);hg.add(mkB('house'));npcHouseG=hg;
-[[i,j],[i+1,j],[i,j+1],[i+1,j+1],[i+1,j+2]].forEach(([a,b])=>{O[b][a]={b:1,npc:1};gcell(a,b)});
+const NPC_AT='c_rumah5'; /* NPC berdiri di depan rumah ini (c_rumah2 .. c_rumah5) */
+(function(){const sp=HOUSE_SPOTS.find(s=>s.k==NPC_AT&&s.i>=0)||HOUSE_SPOTS.find(s=>s.i>=0);if(!sp){console.warn('[npc] tidak ada rumah untuk NPC');return}
+const r=((((sp.yaw%360)+360)%360)/90)|0,F=[[0,1],[1,0],[0,-1],[-1,0]][r],nx=sp.i+1+F[0]*1.9,nz=sp.j+1+F[1]*1.9,ci=Math.floor(nx),cj=Math.floor(nz),y=Hh[cj][ci]*HU;
+if(!O[cj][ci]){O[cj][ci]={b:1,npc:1};gcell(ci,cj)}
 const g=new THREE.Group(),ph=[],P2=(geo,c,px_,py_)=>{const m=new THREE.Mesh(geo,M({color:c}));m.position.set(0,py_,0);m.castShadow=true;g.add(m);ph.push(m)};
 P2(new THREE.CylinderGeometry(.17,.2,.4,12),'#e0a030',0,.38);P2(new THREE.SphereGeometry(.15,16,12),'#ffd5a8',0,.75);P2(new THREE.CylinderGeometry(.26,.26,.03,16),'#c9a23a',0,.88);P2(new THREE.CylinderGeometry(.12,.14,.1,12),'#c9a23a',0,.92);
-const hold=new THREE.Group();g.add(hold);g.position.set(i+1,y,j+2.5);scene.add(g);npc={x:i+1,z:j+2.5,y,g,ph,hold}})();
+const hold=new THREE.Group();g.add(hold);g.position.set(nx,y,nz);g.rotation.y=r*Math.PI/2;scene.add(g);npc={x:nx,z:nz,y,g,ph,hold}})();
 function applyNpcSet(){if(!npc)return;const S=MSET.npc;npc.hold.scale.setScalar(S.s);npc.hold.rotation.y=S.yaw*Math.PI/180;npc.hold.position.y=S.y;sd=40}
 function setupNpc(gl,force){if(!npc||(npcM&&!force))return;if(npcM){npc.hold.remove(npcM);npcM=npcMix=npcIdle=npcWave=null}
 fitModel(gl,'h',CHAR_H);const m=gl.scene;npc.ph.forEach(c=>c.visible=false);npc.hold.add(m);npcM=m;applyNpcSet();
@@ -452,7 +453,7 @@ addEventListener('keydown',e=>{if(e.code=='KeyN')dayT=dayT<.5?.7:.05});
 function dayNight(dt,t){dayT=(dayT+dt/DAYLEN)%1;const h=Math.sin(dayT*6.2832)+.25,day=sstep(-.12,.35,h),nt=1-day,tw=Math.max(0,1-Math.abs(h)/.28);
 _c.copy(cNight).lerp(cDay,day).lerp(cDusk,tw*.5);scene.background.copy(_c);scene.fog.color.copy(_c);scene.fog.near=75-45*nt;scene.fog.far=150-60*nt;
 sun.intensity=.78*day+.1*nt;sun.color.copy(sunN).lerp(sunD,day);hemi.intensity=.42*day+.2*nt;hemi.color.copy(heN).lerp(heD,day);
-NT=nt;lampM.emissiveIntensity=.15+1.2*nt;
+NT=nt;glowM.opacity=.2+.6*nt;lampM.emissiveIntensity=.15+1.2*nt;
 const want=nt>.05&&lamps.length>0;if(want!==lpOn){lp.forEach(l=>l.visible=want);lpOn=want}
 if(lpOn&&(lpT-=dt)<=0){lpT=.4;const n=lamps.map(l=>[(l.x-px)**2+(l.z-py)**2,l]).sort((a,b)=>a[0]-b[0]);lp.forEach((l,i)=>{const q=n[i];if(q&&q[0]<196){l.position.set(q[1].x,q[1].y,q[1].z);l.userData.on=1}else{l.position.y=-100;l.userData.on=0}})}
 if(lpOn)lp.forEach((l,i)=>l.intensity=l.userData.on?(2.4+.2*Math.sin(t*7+i*2))*nt:0)}
@@ -477,14 +478,14 @@ requestAnimationFrame(frame);
 function fitModel(gl,mode,val){const m=gl.scene;gl.animations.forEach(c=>{c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name))});m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=!o.isSkinnedMesh}});m.scale.setScalar(1);m.position.set(0,0,0);m.updateMatrixWorld(true);
 const SB=()=>{m.updateMatrixWorld(true);const bx=new THREE.Box3(),v=new THREE.Vector3();m.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.update();const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=3){o.boneTransform(i,v);bx.expandByPoint(v.applyMatrix4(o.matrixWorld))}}});return bx.isEmpty()?new THREE.Box3().setFromObject(m):bx};
 const pose=()=>{if(gl.animations.length){const tm=new THREE.AnimationMixer(m);tm.clipAction(gl.animations[0]).play();tm.update(0);const b=SB();tm.stopAllAction();tm.uncacheRoot(m);return b}return SB()},dim=b=>mode=='w'?Math.max(b.max.x-b.min.x,b.max.z-b.min.z):b.max.y-b.min.y;
-let b=pose();m.scale.setScalar(val/(dim(b)||1));m.updateMatrixWorld(true);b=pose();m.position.set(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2)}
+let b=pose();window.__fit={w:b.max.x-b.min.x,h:b.max.y-b.min.y,d:b.max.z-b.min.z};m.scale.setScalar(val/(dim(b)||1));m.updateMatrixWorld(true);b=pose();m.position.set(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2)}
 const CM={};function cust(g,k){const t=CM[k],S=MSET.c[k];if(!t||!S)return;const h=new THREE.Group();h.add(t.clone(true));h.scale.setScalar(S.s);h.rotation.y=S.yaw*Math.PI/180;h.position.y=S.y;g.add(h)}
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('iso3d',1);r.onupgradeneeded=()=>r.result.createObjectStore('glb');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const idbG=k=>idb().then(d=>new Promise((ok,no)=>{const q=d.transaction('glb').objectStore('glb').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}));
 const idbP=(k,v)=>idb().then(d=>new Promise((ok,no)=>{const t=d.transaction('glb','readwrite');v===null?t.objectStore('glb').delete(k):t.objectStore('glb').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)}));
 const parseG=(buf,ok)=>GL.parse(buf,'',ok,e=>{console.warn('[model] GLB gagal dibaca',e);hint('GLB gagal dibaca')});
 function addCBtn(k){renderBP()}
-function makeCustom(k,gl){fitModel(gl,'w',sizeOf(k)*.9);CM[k]=gl.scene;if(!BI.some(x=>x[0]==k)){BI.splice(BI.length-1,0,[k,'🧩',MSET.c[k].name,'custom']);addCBtn(k)}pend=pend.filter(b=>{if(!CM[b.k])return true;place(b.k,b.i,b.j,0,b.r|0);return false});mmD=1}
+function makeCustom(k,gl){fitModel(gl,'w',sizeOf(k)*.9);{const F=window.__fit;if(F){console.log('[model] '+k+' ukuran asli x,y,z = '+[F.w,F.h,F.d].map(v=>v.toFixed(2)).join(' , '));if(Math.max(F.w,F.d)<1e-3||Math.max(F.w,F.h,F.d)>5e3||F.h>6*Math.max(F.w,F.d))console.warn('[model] '+k+' ukurannya tidak wajar untuk rumah; cek model/skala di Blender')}}CM[k]=gl.scene;if(!BI.some(x=>x[0]==k)){BI.splice(BI.length-1,0,[k,'🧩',MSET.c[k].name,'custom']);addCBtn(k)}pend=pend.filter(b=>{if(!CM[b.k])return true;place(b.k,b.i,b.j,0,b.r|0);return false});mmD=1}
 function rebuildCustom(k){const bl=builds.filter(b=>b.k==k).map(b=>({i:b.i,j:b.j,r:b.r|0}));rp=1;bl.forEach(b=>removeAt(b.i,b.j));bl.forEach(b=>place(k,b.i,b.j,1,b.r));rp=0}
 function initModels(){idbG('npc').then(b=>{if(b)parseG(b,gl=>setupNpc(gl,1))}).catch(()=>{});Object.keys(MSET.c).forEach(k=>idbG(k).then(b=>{if(b)parseG(b,gl=>makeCustom(k,gl))}).catch(()=>{}))}
 const gear=document.createElement('button'),msEl=document.createElement('div');gear.id='gear';gear.textContent='⚙️';gear.setAttribute('aria-label','Model & aset');document.body.appendChild(gear);
@@ -524,9 +525,14 @@ function hideLD(){LD.classList.add('off');setTimeout(()=>{LD.style.display='none
 function loadGLB(k,u){return new Promise(res=>GL.load(u,g=>{fileP[k]=1;updP();res({ok:1,g})},e=>{if(e.total){fileP[k]=e.loaded/e.total;updP()}},err=>{console.warn('[aset] GAGAL memuat '+u+' ('+k+'):',err&&err.message||err);fileP[k]=1;updP();res({ok:0,u})}))}
 function applyAssets(){if(ASSET.houseNpc&&ASSET.houseNpc.ok)setupNpcHouse(ASSET.houseNpc.g);if(ASSET.npc&&ASSET.npc.ok&&!npcM)setupNpc(ASSET.npc.g);if(ASSET.char&&ASSET.char.ok&&!chr)setupChar(ASSET.char.g);else loadIdle(chr);
 const mapR={rumah1:'c_rumah1',rumah2:'c_rumah2',rumah3:'c_rumah3',rumah4:'c_rumah4',rumah5:'c_rumah5'};
-['rumah1','rumah2','rumah3','rumah4','rumah5'].forEach(k=>{const ck=mapR[k];if(ASSET[k]&&ASSET[k].ok&&!CM[ck])makeCustom(ck,ASSET[k].g)});
-/* auto-place 4 rumah baru sekali saja, di posisi saran. Kalau sudah pernah, jangan muncul lagi biar bisa dihapus user */
-try{if(localStorage.getItem('iso3d_houses_v1')!=='1'){let did=false;HOUSE_SPOTS.forEach(s=>{if(s.i<0)return;if(!builds.some(b=>b.k===s.k)){const r=((s.yaw%360)+360)%360/90|0;if(canPlace(s.k,s.i,s.j,2)){place(s.k,s.i,s.j,1,r);did=true;}}});if(did||builds.length>=0)localStorage.setItem('iso3d_houses_v1','1');}}catch(e){}}
+['rumah1','rumah2','rumah3','rumah4','rumah5'].forEach(k=>{const ck=mapR[k];if(ASSET[k]&&ASSET[k].ok&&!CM[ck])makeCustom(ck,ASSET[k].g);else if(ASSET[k]&&!ASSET[k].ok&&!CM[ck]&&HOUSE_SPOTS.some(s=>s.k==ck)){CM[ck]=mkB('house');console.warn('[rumah] '+k+'.glb GAGAL dimuat → memakai rumah bawaan sementara. Cek nama file/folder building/');hint('Gagal memuat building/'+k+'.glb');resolvePend()}});
+autoHouses()}
+function resolvePend(){pend=pend.filter(b=>{if(!CM[b.k])return true;place(b.k,b.i,b.j,0,b.r|0);return false});mmD=1}
+/* rumah bawaan ditaruh sekali per rumah, SETELAH modelnya siap (kalau tidak, hasilnya rumah kosong) */
+function autoHouses(){let done={};try{done=JSON.parse(localStorage.getItem('iso3d_houses_v2')||'null')||{}}catch(e){}let ch=0;
+HOUSE_SPOTS.forEach(s=>{if(s.i<0||done[s.k])return;if(builds.some(b=>b.k===s.k)||pend.some(b=>b.k===s.k)){done[s.k]=1;ch=1;return}if(!CM[s.k])return;
+const r=((((s.yaw%360)+360)%360)/90)|0;if(canPlace(s.k,s.i,s.j,2)){place(s.k,s.i,s.j,1,r);done[s.k]=1;ch=1}else console.warn('[rumah] '+s.name+' tidak bisa ditaruh:',whyNot(s.k,s.i,s.j,2))});
+if(ch)try{localStorage.setItem('iso3d_houses_v2',JSON.stringify(done))}catch(e){}}
 function badFiles(){return FILES.filter(([k])=>{const a=ASSET[k];return(!a||!a.ok)&&(k=='char'||(k=='idle'&&!aI)||(k=='run'&&!aR))}).map(f=>f[1])}
 async function boot(){RT.hidden=true;LD.style.display='';LD.classList.remove('off');
 if(location.protocol=='file:'){LMsg.textContent='Jalankan lewat server/GitHub Pages — file GLB tidak bisa dimuat dari file://. Memakai karakter bawaan.';console.warn('[aset] halaman dibuka lewat file://; GLB tidak dimuat');setTimeout(hideLD,3500);return}
