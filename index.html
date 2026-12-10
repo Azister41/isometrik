@@ -46,10 +46,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 #rs{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 70px);width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(40,50,60,.6);color:#fff;font-size:16px}
 #hud .chip{display:inline-block;margin:0 6px 4px 0;padding:2px 8px;border-radius:12px;background:rgba(0,0,0,.35);font-size:14px}#hud .chip i{font-style:normal;font-size:10px;opacity:.7;margin-left:3px}#hud .sc2{background:rgba(255,190,30,.4)}
 #pop{position:fixed;left:50%;top:24%;transform:translate(-50%,0);font:700 28px system-ui,sans-serif;color:#fff;text-shadow:0 2px 6px #000a;opacity:0;pointer-events:none;z-index:15}#pop.on{animation:pp 1s ease-out}@keyframes pp{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px)}}
-#talk{position:fixed;left:50%;top:40%;transform:translate(-50%,-100%);z-index:20;width:min(14vw,56px);height:auto;padding:0;background:transparent;border:none;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3));touch-action:manipulation;animation:talkBob 1.4s ease-in-out infinite}
+#talk{position:fixed;left:50%;top:40%;transform:translate(-50%,-100%);z-index:20;width:min(9vw,36px);height:auto;padding:0;background:transparent;border:none;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));touch-action:manipulation;animation:talkBob 1.4s ease-in-out infinite}
 #talk img{width:100%;height:auto;display:block;pointer-events:none}
-#talk.fallback{padding:8px 14px;border-radius:22px;border:2px solid rgba(255,255,255,.6);background:rgba(40,50,60,.85);color:#fff;font-size:14px;width:auto}
-@keyframes talkBob{0%,100%{margin-top:0}50%{margin-top:-4px}}
+#talk.fallback{padding:6px 10px;border-radius:18px;border:2px solid rgba(255,255,255,.6);background:rgba(40,50,60,.85);color:#fff;font-size:12px;width:auto}
+@keyframes talkBob{0%,100%{margin-top:0}50%{margin-top:-3px}}
 #dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:min(92vw,420px);z-index:25;background:rgba(25,35,30,.92);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:12px 14px;box-sizing:border-box}
 #dlg b{color:#ffd86b}#dlg p{margin:6px 0 10px;white-space:pre-line;font-size:15px;line-height:1.4}#dlg button{padding:8px 14px;margin-right:8px;border-radius:10px;border:2px solid rgba(255,255,255,.4);background:#2f6f3a;color:#fff;font-size:15px}#dlg button:disabled{opacity:.45}#dlg #qdc{background:#444}
 #mu{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 110px);width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(40,50,60,.6);color:#fff;font-size:16px;z-index:10}
@@ -361,7 +361,7 @@ function setupNpc(gl,force){if(!npc||(npcM&&!force))return;if(npcM){npc.hold.rem
 fitModel(gl,'h',CHAR_H);const m=gl.scene;npc.ph.forEach(c=>c.visible=false);npc.hold.add(m);npcM=m;applyNpcSet();
 if(gl.animations.length){npcMix=new THREE.AnimationMixer(m);const f=re=>gl.animations.find(a=>re.test(a.name)),i=f(/idle|diam|stand/i)||gl.animations[0],w=f(/wave|talk|greet|hello/i);npcIdle=npcMix.clipAction(i).play();
 if(w&&w!==i){npcWave=npcMix.clipAction(w);npcWave.setLoop(THREE.LoopOnce,1);npcMix.addEventListener('finished',()=>npcIdle.reset().fadeIn(.3).play())}}}
-const talkB=document.createElement('button'),dlgEl=document.createElement('div');talkB.id='talk';talkB.setAttribute('aria-label','Bicara dengan NPC');talkB.innerHTML='<img src="ui/bicara.png" alt="Bicara" onerror="this.remove();this.parentElement.classList.add(\'fallback\');this.parentElement.textContent=\'💬 Bicara\'">';talkB.style.display='none';document.body.appendChild(talkB);
+document.querySelectorAll('#talk').forEach(el=>el.remove());const talkB=document.createElement('button'),dlgEl=document.createElement('div');talkB.id='talk';talkB.setAttribute('aria-label','Bicara dengan NPC');talkB.innerHTML='<img src="ui/bicara.png" alt="Bicara" onerror="this.remove();this.parentElement.classList.add(\'fallback\');this.parentElement.textContent=\'💬 Bicara\'">';talkB.style.display='none';document.body.appendChild(talkB);
 dlgEl.id='dlg';dlgEl.style.display='none';dlgEl.innerHTML='<b id="qdn"></b><p id="qtx"></p><div><button id="qdg"></button><button id="qdc">Tutup</button></div>';document.body.appendChild(dlgEl);
 const qdn=document.getElementById('qdn'),qtx=document.getElementById('qtx'),qdg=document.getElementById('qdg'),qdc=document.getElementById('qdc');
 function renderDlg(msg){const q=QUESTS[QS.s],av=kg.bunga-QS.spent;qdn.textContent=NPCN;
@@ -374,8 +374,8 @@ qdg.onclick=()=>{const q=QUESTS[QS.s];if(!q||kg.bunga-QS.spent<q.n)return;QS.spe
 if(npcWave&&npcIdle){npcIdle.fadeOut(.2);npcWave.reset().fadeIn(.2).play()}renderDlg('Terima kasih banyak! Hadiahmu: '+q.rn+'. Buka menu 🔨 untuk membangunnya.')};
 const _talkV=new THREE.Vector3();
 function npcTick(dt,t){if(!npc)return;const dx=px-npc.x,dz=py-npc.z,d=Math.hypot(dx,dz);if(npcMix)npcMix.update(dt);
-npcMk.visible=QS.s<QUESTS.length;npcMk.position.set(npc.x,npc.y+1.55+Math.sin(t*3)*.05,npc.z);npcMk.rotation.y=t*2;
-if(d<2.3&&!dlgOn){_talkV.set(npc.x,npc.y+1.75+Math.sin(t*2.2)*.05,npc.z).project(cam);if(_talkV.z<1){talkB.style.display='block';talkB.style.left=((_talkV.x*.5+.5)*innerWidth)+'px';talkB.style.top=((-_talkV.y*.5+.5)*innerHeight)+'px'}else talkB.style.display='none'}else talkB.style.display='none';if(dlgOn&&d>3.6)closeDlg()}
+npcMk.visible=false;
+if(d<2.3&&!dlgOn){_talkV.set(npc.x,npc.y+1.15+Math.sin(t*2.2)*.03,npc.z).project(cam);if(_talkV.z<1){talkB.style.display='block';talkB.style.left=((_talkV.x*.5+.5)*innerWidth)+'px';talkB.style.top=((-_talkV.y*.5+.5)*innerHeight)+'px'}else talkB.style.display='none'}else talkB.style.display='none';if(dlgOn&&d>3.6)closeDlg()}
 refreshBP();
 loadD();loadG();loadB();
 document.getElementById('rs').onclick=()=>{if(confirm('Reset semua progres (koleksi, bangunan, benda yang dihapus)?')){window.__rs=1;['iso3d_v2','iso3d_builds','iso3d_dels'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.reload()}};
