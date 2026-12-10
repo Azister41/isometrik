@@ -235,7 +235,7 @@ function loadG(){(SAVED.got||[]).forEach(([i,j])=>{const o=(O[j]||[])[i];if(o&&o
 const hh=(x,y)=>Math.min(1,hash(x,y)*2); /* hash() asli hanya 0..0.5 */
 const GRASS_DENSITY=mob?3:7; /* helai per tile (rata-rata); ubah sesukamu */
 const GU={uTime:{value:0},uWind:{value:new THREE.Vector2(.9,.45)},uAmp:{value:.13},uPlayer:{value:new THREE.Vector2(-99,-99)},uPR:{value:.7},uPS:{value:.32}};
-let grassOn=true,gLvl=1,gLow=0,gTotal=0,gm=null,gOnA=null,gOn=null;const gR={};try{grassOn=localStorage.getItem('iso3d_grass')!='0'}catch(e){}
+const tR={};let tOn=null,tOnA=null,gt=null,gtTotal=0,grassOn=true,gLvl=1,gLow=0,gTotal=0,gm=null,gOnA=null,gOn=null;const gR={};try{grassOn=localStorage.getItem('iso3d_grass')!='0'}catch(e){}
 (function(){const cells=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(T[j][i]==0&&Math.hypot(i+.5-SX,j+.5-SY)>2.2)cells.push([i,j]);
 const per=cells.map(([i,j])=>Math.max(1,Math.round(GRASS_DENSITY*(.45+hh(((i/3)|0)+50,((j/3)|0)+70)*1.1))));let tot=0,mx=0;per.forEach(n=>{tot+=n;mx=Math.max(mx,n)});
 const g=new THREE.PlaneGeometry(1,1,1,mob?2:3);g.translate(0,.5,0);const p=g.attributes.position;for(let k=0;k<p.count;k++)p.setX(k,p.getX(k)*(1-p.getY(k)*.85));
@@ -258,13 +258,47 @@ g.setAttribute('aSize',new THREE.InstancedBufferAttribute(aS,2));g.setAttribute(
 gOnA=new THREE.InstancedBufferAttribute(gOn,1);gOnA.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aOn',gOnA);
 mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.visible=grassOn;scene.add(mesh);gm=mesh;gTotal=tot;
 for(let j=0;j<N;j++)for(let i=0;i<N;i++)gcell(i,j);console.log('rumput: '+tot+' helai, 1 draw call')})();
-function gcell(i,j){const r=gR[j*N+i];if(!r)return;const v=(O[j]||[])[i]?0:1;r.forEach(k=>{gOn[k]=v});gOnA.needsUpdate=true}
+function gcell(i,j){const v=(O[j]||[])[i]?0:1,r=gR[j*N+i];if(r){r.forEach(k=>{gOn[k]=v});gOnA.needsUpdate=true}const q=tR[j*N+i];if(q&&tOn){q.forEach(k=>{tOn[k]=v});tOnA.needsUpdate=true}}
 function grassTick(t){if(!grassOn)return;GU.uTime.value=t;GU.uPlayer.value.set(px,py)}
-function grassFps(f){if(!gm||!grassOn)return;if(f<40){gLow+=.5;if(gLow>=3&&gLvl>.34){gLvl-=.33;gm.count=Math.max(1,Math.ceil(gTotal*gLvl));gLow=0;console.warn('[rumput] FPS rendah, kerapatan diturunkan ke',Math.round(gLvl*100)+'%')}}else gLow=0}
+function grassFps(f){if(!gm||!grassOn)return;if(f<40){gLow+=.5;if(gLow>=3&&gLvl>.34){gLvl-=.33;gm.count=Math.max(1,Math.ceil(gTotal*gLvl));if(gt)gt.count=Math.max(1,Math.ceil(gtTotal*gLvl));gLow=0;console.warn('[rumput] FPS rendah, kerapatan diturunkan ke',Math.round(gLvl*100)+'%')}}else gLow=0}
 const gb=document.createElement('button');gb.id='gb';gb.setAttribute('aria-label','Rumput 3D');document.body.appendChild(gb);
-function setGrass(on){grassOn=on;if(gm)gm.visible=on;gb.textContent=on?'🌾':'🚫';try{localStorage.setItem('iso3d_grass',on?'1':'0')}catch(e){}}
+function setGrass(on){grassOn=on;if(gm)gm.visible=on;if(gt)gt.visible=on;gb.textContent=on?'🌾':'🚫';try{localStorage.setItem('iso3d_grass',on?'1':'0')}catch(e){}}
 gb.onclick=()=>{setGrass(!grassOn);hint('Rumput 3D '+(grassOn?'aktif':'mati'))};setGrass(grassOn);
 addEventListener('keydown',e=>{if(e.code=='KeyG'&&!e.ctrlKey&&!e.metaKey)setGrass(!grassOn)});
+/* ---- tekstur dari repo (folder tekstur/), dengan fallback ke tampilan bawaan ---- */
+const TL=new THREE.TextureLoader(),TEXP='tekstur/';
+function loadTex(f,ok){TL.load(TEXP+f,t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=mob?1:4;t.wrapS=t.wrapT=THREE.RepeatWrapping;console.log('[tekstur] dimuat',f);ok(t)},undefined,()=>console.warn('[tekstur] GAGAL memuat '+TEXP+f+' (cek nama file/folder); memakai tampilan bawaan'))}
+const mg2=gs=>{const P=[],Nn=[],U=[],I=[];let o=0;gs.forEach(g=>{const p=g.attributes.position.array,n=g.attributes.normal.array,u=g.attributes.uv.array;for(const v of p)P.push(v);for(const v of n)Nn.push(v);for(const v of u)U.push(v);for(const v of g.index.array)I.push(v+o);o+=p.length/3});const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(P,3));G.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));G.setIndex(I);return G};
+function makeTufts(tex){const im=tex.image,asp=(im&&im.width)?im.height/im.width:1,cells=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(T[j][i]==0&&Math.hypot(i+.5-SX,j+.5-SY)>2.2)cells.push([i,j]);
+const base=mob?1:2,per=cells.map(([i,j])=>Math.round(base*(.3+hh(i*3+1,j*3+2)*1.4)));let tot=0,mx=0;per.forEach(n=>{tot+=n;mx=Math.max(mx,n)});if(!tot)return;
+const a=new THREE.PlaneGeometry(1,1,1,3),b=new THREE.PlaneGeometry(1,1,1,3);a.translate(0,.5,0);b.translate(0,.5,0);b.rotateY(Math.PI/2);const g=mg2([a,b]);
+const aS=new Float32Array(tot*2),aR=new Float32Array(tot),aP=new Float32Array(tot),aT=new Float32Array(tot);tOn=new Float32Array(tot).fill(1);
+const mat=M({map:tex,side:THREE.DoubleSide,alphaTest:.5,roughness:1});
+mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,GU);
+sh.vertexShader='attribute vec2 aSize;attribute float aRot,aPhase,aTint,aOn;uniform float uTime,uAmp,uPR,uPS;uniform vec2 uWind,uPlayer;varying float vG,vT;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+vG=uv.y;vT=aTint;float hw=uv.y*uv.y;vec3 ip=vec3(instanceMatrix[3]);float cr=cos(aRot),sr=sin(aRot);
+transformed.xz*=aSize.x*aOn;transformed.y*=aSize.y*aOn;transformed.xz=vec2(transformed.x*cr+transformed.z*sr,-transformed.x*sr+transformed.z*cr);
+vec2 wd=normalize(uWind+1e-4);float ph=dot(ip.xz,wd)*.45-uTime*1.7;float wave=sin(ph)+.5*sin(ph*2.1+1.3);float gust=.65+.35*sin(uTime*.31+ip.x*.07);
+vec2 d=uWind*(wave*.5+.25)*gust*uAmp*.7;d+=vec2(sin(uTime*3.2+aPhase*6.2832),cos(uTime*2.6+aPhase*6.2832))*uAmp*.12;
+vec2 pp=ip.xz-uPlayer;float pl=length(pp);d+=pp/(pl+1e-3)*smoothstep(uPR,0.,pl)*uPS;transformed.xz+=d*hw;transformed.y-=length(d)*hw*.3;`);
+sh.fragmentShader='varying float vG,vT;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vT*mix(.7,1.,vG);')};
+const mesh=new THREE.InstancedMesh(g,mat,tot),D=new THREE.Object3D();let idx=0;
+for(let n=0;n<mx;n++)cells.forEach(([i,j],ci)=>{if(n>=per[ci])return;const h1=hh(i*9+n+5,j*9+n*3+2),h2=hh(i*9+n+201,j*9+n*5+11),h3=hh(i*17+n*7+1,j*13+n+4);
+D.position.set(i+.15+h1*.7,Hh[j][i]*HU,j+.15+h2*.7);D.updateMatrix();mesh.setMatrixAt(idx,D.matrix);
+const w=.55+h3*.45;aS[idx*2]=w;aS[idx*2+1]=w*asp;aR[idx]=h1*6.283;aP[idx]=h3;aT[idx]=.85+h2*.3;(tR[j*N+i]||(tR[j*N+i]=[])).push(idx);idx++});
+g.setAttribute('aSize',new THREE.InstancedBufferAttribute(aS,2));g.setAttribute('aRot',new THREE.InstancedBufferAttribute(aR,1));g.setAttribute('aPhase',new THREE.InstancedBufferAttribute(aP,1));g.setAttribute('aTint',new THREE.InstancedBufferAttribute(aT,1));
+tOnA=new THREE.InstancedBufferAttribute(tOn,1);tOnA.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aOn',tOnA);
+mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.visible=grassOn;scene.add(mesh);gt=mesh;gtTotal=tot;
+for(let j=0;j<N;j++)for(let i=0;i<N;i++)gcell(i,j);console.log('rumpun: '+tot+' kartu, 1 draw call')}
+function makeEdges(tex){const D4=[[1,0],[-1,0],[0,1],[0,-1]],pts=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(T[j][i]==1)D4.forEach(([a,b])=>{const x=i+a,y=j+b;if(x<0||y<0||x>=N||y>=N||T[y][x]!=0||Hh[y][x]!==0)return;pts.push([i+.5+a*.5,j+.5+b*.5,hh(i*7+a+3,j*5+b+3)])});
+if(!pts.length)return;const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);
+const mat=M({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,roughness:1}),mesh=new THREE.InstancedMesh(g,mat,pts.length),D=new THREE.Object3D();
+pts.forEach(([x,z,r],k)=>{D.position.set(x,.02,z);D.rotation.y=((r*4)|0)*Math.PI/2+(r-.25)*.6;D.scale.setScalar(1.5);D.updateMatrix();mesh.setMatrixAt(k,D.matrix)});
+mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);console.log('tepi jalan: '+pts.length+' bercak')}
+loadTex('tanah_rumput.jpg',t=>{grassTop.map=t;grassTop.needsUpdate=true});
+loadTex('jalan_tanah.jpg',t=>{pathMat.map=t;pathMat.needsUpdate=true});
+loadTex('rumput_rumpun1.png',makeTufts);
+loadTex('tepi_jalan.png',makeEdges);
 /* ---- suara (WebAudio, tanpa file aset) ---- */
 let aCtx=null,aMaster=null,aMus=null,aSfx=null,nbuf=null,muted=false,musT=0,stepD=.5;try{muted=localStorage.getItem('iso3d_mute')=='1'}catch(e){}
 function initAudio(){if(aCtx)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;aCtx=new C();aMaster=aCtx.createGain();aMaster.gain.value=muted?0:.7;aMaster.connect(aCtx.destination);
