@@ -46,10 +46,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 #rs{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 70px);width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(40,50,60,.6);color:#fff;font-size:16px}
 #hud .chip{display:inline-block;margin:0 6px 4px 0;padding:2px 8px;border-radius:12px;background:rgba(0,0,0,.35);font-size:14px}#hud .chip i{font-style:normal;font-size:10px;opacity:.7;margin-left:3px}#hud .sc2{background:rgba(255,190,30,.4)}
 #pop{position:fixed;left:50%;top:24%;transform:translate(-50%,0);font:700 28px system-ui,sans-serif;color:#fff;text-shadow:0 2px 6px #000a;opacity:0;pointer-events:none;z-index:15}#pop.on{animation:pp 1s ease-out}@keyframes pp{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px)}}
-#talk{position:fixed;left:50%;top:40%;transform:translate(-50%,-100%);z-index:20;width:min(26vw,96px);height:auto;padding:0;background:transparent;border:none;cursor:pointer;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35));touch-action:manipulation;animation:talkBob 1.4s ease-in-out infinite}
-#talk img{width:100%;height:auto;display:block;pointer-events:none}
-#talk.fallback{padding:10px 18px;border-radius:22px;border:2px solid rgba(255,255,255,.6);background:rgba(40,50,60,.85);color:#fff;font-size:16px;width:auto}
-@keyframes talkBob{0%,100%{margin-top:0}50%{margin-top:-7px}}
+#talk{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 250px);z-index:20;padding:10px 18px;border-radius:22px;border:2px solid rgba(255,255,255,.6);background:rgba(40,50,60,.85);color:#fff;font-size:16px}
 #dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:min(92vw,420px);z-index:25;background:rgba(25,35,30,.92);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:12px 14px;box-sizing:border-box}
 #dlg b{color:#ffd86b}#dlg p{margin:6px 0 10px;white-space:pre-line;font-size:15px;line-height:1.4}#dlg button{padding:8px 14px;margin-right:8px;border-radius:10px;border:2px solid rgba(255,255,255,.4);background:#2f6f3a;color:#fff;font-size:15px}#dlg button:disabled{opacity:.45}#dlg #qdc{background:#444}
 #mu{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 110px);width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(40,50,60,.6);color:#fff;font-size:16px;z-index:10}
@@ -96,7 +93,9 @@ const L={g:[],d:[],c:[],w:[],a:[],b:[]},cellB={};
 for(let j=0;j<N;j++)for(let i=0;i<N;i++){const t=T[j][i],h=Hh[j][i],x=i+.5,z=j+.5;
 if(t==0)L.g.push([x,h*HU-HU/2,z]);else if(t==1)L.d.push([x,-HU/2,z]);else if(t==2)L.c.push([x,-HU/2,z]);else if(t==3)L.w.push([x,-.12-HU/2,z]);
 else{L.c.push([x,-HU/2,z]);const ar=t==4?L.a:L.b;cellB[j*N+i]={t,s:ar.length,n:h};for(let k=0;k<h;k++)ar.push([x,k*WU+WU/2,z])}}
-inst(box(HU),[grassSide,grassSide,grassTop,dirtMat,grassSide,grassSide],L.g,1);inst(box(HU),pathMat,L.d);inst(box(HU),cobMat,L.c);inst(box(HU),waterMat,L.w);const mRA=inst(box(WU),gMat,L.a),mRB=inst(box(WU),rMat,L.b);
+inst(box(HU),[grassSide,grassSide,grassTop,dirtMat,grassSide,grassSide],L.g,1);inst(box(HU),pathMat,L.d);inst(box(HU),cobMat,L.c);const mRA=inst(box(WU),gMat,L.a),mRB=inst(box(WU),rMat,L.b);
+function makeWaterGLB(){const pts=L.w.slice();if(!pts.length)return;const loader=new THREE.GLTFLoader();if(window.MeshoptDecoder)try{loader.setMeshoptDecoder(MeshoptDecoder)}catch(e){}loader.load('tekstur/water.glb',gl=>{const root=gl.scene;root.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(root);const size=new THREE.Vector3();box.getSize(size);const center=new THREE.Vector3();box.getCenter(center);if(size.x<.001||size.y<.001||size.z<.001){console.warn('[water GLB] model kosong');return}const parts=[];root.traverse(o=>{if(o.isMesh){const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);g.translate(-center.x,-center.y,-center.z);g.scale(1/size.x,.38/size.y,1/size.z);parts.push({geo:g,mat:o.material})}});if(!parts.length){console.warn('[water GLB] tidak ada mesh');return}let geo,mat;if(parts.length==1){geo=parts[0].geo;mat=parts[0].mat}else{geo=mg2(parts.map(p=>p.geo));mat=parts[0].mat}if(mat){mat=mat.clone();mat.transparent=true;mat.opacity=.82;mat.roughness=.15;mat.metalness=.05;if('transmission' in mat)mat.transmission=0;mat.depthWrite=false;mat.side=THREE.DoubleSide}else mat=new THREE.MeshStandardMaterial({color:0xbfe6ff,transparent:true,opacity:.82,roughness:.15});const mesh=new THREE.InstancedMesh(geo,mat,pts.length),D=new THREE.Object3D();pts.forEach((pp,idx)=>{D.position.set(pp[0],-.31,pp[2]);D.rotation.y=(hh(pp[0]*7,pp[2]*7)*4|0)*Math.PI/2;D.scale.setScalar(.96);D.updateMatrix();mesh.setMatrixAt(idx,D.matrix)});mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.renderOrder=2;scene.add(mesh);window._waterGLBMesh=mesh;console.log('[water GLB] '+pts.length+' kubus es, 1 draw call')},undefined,err=>{console.warn('[water GLB] GAGAL memuat tekstur/water.glb, fallback ke kotak lama',err);inst(box(HU),waterMat,L.w)})}
+makeWaterGLB();
 const gnd=new THREE.Mesh(new THREE.PlaneGeometry(400,400),M({color:'#4f9a2c'}));gnd.rotation.x=-Math.PI/2;gnd.position.y=-HU-.02;gnd.receiveShadow=true;scene.add(gnd);
 /* ---- objek ---- */
 const trees=[],bushes=[],rocks=[],dots=[],items=[];
@@ -238,7 +237,7 @@ function loadG(){(SAVED.got||[]).forEach(([i,j])=>{const o=(O[j]||[])[i];if(o&&o
 const hh=(x,y)=>Math.min(1,hash(x,y)*2); /* hash() asli hanya 0..0.5 */
 const GRASS_DENSITY=mob?3:7; /* helai per tile (rata-rata); ubah sesukamu */
 const GU={uTime:{value:0},uWind:{value:new THREE.Vector2(.9,.45)},uAmp:{value:.13},uPlayer:{value:new THREE.Vector2(-99,-99)},uPR:{value:.7},uPS:{value:.32}};
-const tR={};let tOn=null,tOnA=null,gt=null,gtTotal=0,grassOn=true,gLvl=1,gLow=0,gTotal=0,gm=null,gOnA=null,gOn=null;const gR={};try{grassOn=localStorage.getItem('iso3d_grass')!='0'}catch(e){}
+const tR={};const tG={};let tOn=null,tOnA=null,gt=null,gtTotal=0,grassOn=true,gLvl=1,gLow=0,gTotal=0,gm=null,gOnA=null,gOn=null;const gR={};try{grassOn=localStorage.getItem('iso3d_grass')!='0'}catch(e){}
 (function(){const cells=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(T[j][i]==0&&Math.hypot(i+.5-SX,j+.5-SY)>2.2)cells.push([i,j]);
 const per=cells.map(([i,j])=>Math.max(1,Math.round(GRASS_DENSITY*(.45+hh(((i/3)|0)+50,((j/3)|0)+70)*1.1))));let tot=0,mx=0;per.forEach(n=>{tot+=n;mx=Math.max(mx,n)});
 const g=new THREE.PlaneGeometry(1,1,1,mob?2:3);g.translate(0,.5,0);const p=g.attributes.position;for(let k=0;k<p.count;k++)p.setX(k,p.getX(k)*(1-p.getY(k)*.85));
@@ -261,7 +260,7 @@ g.setAttribute('aSize',new THREE.InstancedBufferAttribute(aS,2));g.setAttribute(
 gOnA=new THREE.InstancedBufferAttribute(gOn,1);gOnA.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aOn',gOnA);
 mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.visible=grassOn;scene.add(mesh);gm=mesh;gTotal=tot;
 for(let j=0;j<N;j++)for(let i=0;i<N;i++)gcell(i,j);console.log('rumput: '+tot+' helai, 1 draw call')})();
-function gcell(i,j){const v=(O[j]||[])[i]?0:1,r=gR[j*N+i];if(r){r.forEach(k=>{gOn[k]=v});gOnA.needsUpdate=true}const q=tR[j*N+i];if(q&&tOn){q.forEach(k=>{tOn[k]=v});tOnA.needsUpdate=true}}
+function gcell(i,j){const v=(O[j]||[])[i]?0:1,r=gR[j*N+i];if(r){r.forEach(k=>{gOn[k]=v});gOnA.needsUpdate=true}const q=tR[j*N+i];if(q&&tOn){q.forEach(k=>{tOn[k]=v});tOnA.needsUpdate=true}const gg=tG[j*N+i];if(gg){gg.forEach(e=>{if(v)e.m.setMatrixAt(e.idx,e.mat);else{const zm=new THREE.Matrix4().makeScale(0,0,0);zm.setPosition(e.mat.elements[12],e.mat.elements[13],e.mat.elements[14]);e.m.setMatrixAt(e.idx,zm)}});if(gg.length)gg[0].m.instanceMatrix.needsUpdate=true}}
 function grassTick(t){if(!grassOn)return;GU.uTime.value=t;GU.uPlayer.value.set(px,py)}
 function grassFps(f){if(!gm||!grassOn)return;if(f<40){gLow+=.5;if(gLow>=3&&gLvl>.34){gLvl-=.33;gm.count=Math.max(1,Math.ceil(gTotal*gLvl));if(gt)gt.count=Math.max(1,Math.ceil(gtTotal*gLvl));gLow=0;console.warn('[rumput] FPS rendah, kerapatan diturunkan ke',Math.round(gLvl*100)+'%')}}else gLow=0}
 const gb=document.createElement('button');gb.id='gb';gb.setAttribute('aria-label','Rumput 3D');document.body.appendChild(gb);
@@ -293,6 +292,7 @@ g.setAttribute('aSize',new THREE.InstancedBufferAttribute(aS,2));g.setAttribute(
 tOnA=new THREE.InstancedBufferAttribute(tOn,1);tOnA.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aOn',tOnA);
 mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.visible=grassOn;scene.add(mesh);gt=mesh;gtTotal=tot;
 for(let j=0;j<N;j++)for(let i=0;i<N;i++)gcell(i,j);console.log('rumpun: '+tot+' kartu, 1 draw call')}
+function makeTuftsGLB(){const cells=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(T[j][i]==0&&Math.hypot(i+.5-SX,j+.5-SY)>2.2)cells.push([i,j]);const base=mob?1:2,per=cells.map(([i,j])=>Math.round(base*(.3+hh(i*3+1,j*3+2)*1.4)));let tot=0,mx=0;per.forEach(n=>{tot+=n;mx=Math.max(mx,n)});if(!tot)return;const loader=new THREE.GLTFLoader();if(window.MeshoptDecoder)try{loader.setMeshoptDecoder(MeshoptDecoder)}catch(e){}loader.load(TEXP+'rumput_rumpun1.glb',gl=>{const root=gl.scene;root.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(root);const size=new THREE.Vector3();box.getSize(size);const center=new THREE.Vector3();box.getCenter(center);if(size.y<.001){console.warn('[rumpun GLB] model kosong / skala 0');return}const targetH=.55,s=targetH/size.y;const parts=[];root.traverse(o=>{if(o.isMesh){const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);g.translate(-center.x,-box.min.y,-center.z);g.scale(s,s,s);parts.push({geo:g,mat:o.material})}});if(!parts.length){console.warn('[rumpun GLB] tidak ada mesh');return}let geo,mat;if(parts.length==1){geo=parts[0].geo;mat=parts[0].mat}else{geo=mg2(parts.map(p=>p.geo));mat=parts[0].mat}if(mat)mat.side=THREE.DoubleSide;const mesh=new THREE.InstancedMesh(geo,mat,tot),D=new THREE.Object3D();let idx=0;for(let n=0;n<mx;n++)cells.forEach(([i,j],ci)=>{if(n>=per[ci])return;const h1=hh(i*9+n+5,j*9+n*3+2),h2=hh(i*9+n+201,j*9+n*5+11),h3=hh(i*17+n*7+1,j*13+n+4);D.position.set(i+.15+h1*.7,Hh[j][i]*HU,j+.15+h2*.7);D.rotation.y=h1*6.283;const sc=.6+h3*.5;D.scale.set(sc,sc*(.8+h2*.4),sc);D.updateMatrix();mesh.setMatrixAt(idx,D.matrix);(tG[j*N+i]||(tG[j*N+i]=[])).push({m:mesh,idx,mat:D.matrix.clone()});idx++});mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.visible=grassOn;scene.add(mesh);gt=mesh;gtTotal=tot;for(let j=0;j<N;j++)for(let i=0;i<N;i++)gcell(i,j);console.log('[rumpun GLB] '+tot+' instance, 1 draw call')},undefined,err=>{console.warn('[rumpun GLB] GAGAL memuat tekstur/rumput_rumpun1.glb, fallback ke PNG',err);loadTex('rumput_rumpun1.png',makeTufts)})}
 function makeEdges(tex){const D4=[[1,0],[-1,0],[0,1],[0,-1]],pts=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(T[j][i]==1)D4.forEach(([a,b])=>{const x=i+a,y=j+b;if(x<0||y<0||x>=N||y>=N||T[y][x]!=0||Hh[y][x]!==0)return;pts.push([i+.5+a*.5,j+.5+b*.5,hh(i*7+a+3,j*5+b+3)])});
 if(!pts.length)return;const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);
 const mat=M({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,roughness:1}),mesh=new THREE.InstancedMesh(g,mat,pts.length),D=new THREE.Object3D();
@@ -300,7 +300,7 @@ pts.forEach(([x,z,r],k)=>{D.position.set(x,.02,z);D.rotation.y=((r*4)|0)*Math.PI
 mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);console.log('tepi jalan: '+pts.length+' bercak')}
 loadTex('tanah_rumput.jpg',t=>{grassTop.map=t;grassTop.needsUpdate=true});
 loadTex('jalan_tanah.jpg',t=>{pathMat.map=t;pathMat.needsUpdate=true});
-loadTex('rumput_rumpun1.png',makeTufts);
+makeTuftsGLB();
 loadTex('tepi_jalan.png',makeEdges);
 /* ---- suara (WebAudio, tanpa file aset) ---- */
 let aCtx=null,aMaster=null,aMus=null,aSfx=null,nbuf=null,muted=false,musT=0,stepD=.5;try{muted=localStorage.getItem('iso3d_mute')=='1'}catch(e){}
@@ -356,7 +356,7 @@ function setupNpc(gl,force){if(!npc||(npcM&&!force))return;if(npcM){npc.hold.rem
 fitModel(gl,'h',CHAR_H);const m=gl.scene;npc.ph.forEach(c=>c.visible=false);npc.hold.add(m);npcM=m;applyNpcSet();
 if(gl.animations.length){npcMix=new THREE.AnimationMixer(m);const f=re=>gl.animations.find(a=>re.test(a.name)),i=f(/idle|diam|stand/i)||gl.animations[0],w=f(/wave|talk|greet|hello/i);npcIdle=npcMix.clipAction(i).play();
 if(w&&w!==i){npcWave=npcMix.clipAction(w);npcWave.setLoop(THREE.LoopOnce,1);npcMix.addEventListener('finished',()=>npcIdle.reset().fadeIn(.3).play())}}}
-const talkB=document.createElement('button'),dlgEl=document.createElement('div');talkB.id='talk';talkB.setAttribute('aria-label','Bicara dengan NPC');talkB.innerHTML='<img src="ui/bicara.png" alt="Bicara" onerror="this.remove();this.parentElement.classList.add(\'fallback\');this.parentElement.textContent=\'💬 Bicara\'">';talkB.style.display='none';document.body.appendChild(talkB);
+const talkB=document.createElement('button'),dlgEl=document.createElement('div');talkB.id='talk';talkB.textContent='💬 Bicara';talkB.style.display='none';document.body.appendChild(talkB);
 dlgEl.id='dlg';dlgEl.style.display='none';dlgEl.innerHTML='<b id="qdn"></b><p id="qtx"></p><div><button id="qdg"></button><button id="qdc">Tutup</button></div>';document.body.appendChild(dlgEl);
 const qdn=document.getElementById('qdn'),qtx=document.getElementById('qtx'),qdg=document.getElementById('qdg'),qdc=document.getElementById('qdc');
 function renderDlg(msg){const q=QUESTS[QS.s],av=kg.bunga-QS.spent;qdn.textContent=NPCN;
@@ -367,10 +367,9 @@ function closeDlg(){dlgOn=false;dlgEl.style.display='none'}
 talkB.onclick=()=>{dlgOn=true;dlgEl.style.display='';talkB.style.display='none';renderDlg()};qdc.onclick=closeDlg;
 qdg.onclick=()=>{const q=QUESTS[QS.s];if(!q||kg.bunga-QS.spent<q.n)return;QS.spent+=q.n;QS.unl.push(q.r);QS.s++;sfx('quest');saveAll();refreshBP();upd();
 if(npcWave&&npcIdle){npcIdle.fadeOut(.2);npcWave.reset().fadeIn(.2).play()}renderDlg('Terima kasih banyak! Hadiahmu: '+q.rn+'. Buka menu 🔨 untuk membangunnya.')};
-const _talkV=new THREE.Vector3();
 function npcTick(dt,t){if(!npc)return;const dx=px-npc.x,dz=py-npc.z,d=Math.hypot(dx,dz);if(npcMix)npcMix.update(dt);
 npcMk.visible=QS.s<QUESTS.length;npcMk.position.set(npc.x,npc.y+1.55+Math.sin(t*3)*.05,npc.z);npcMk.rotation.y=t*2;
-if(d<2.3&&!dlgOn){_talkV.set(npc.x,npc.y+1.75+Math.sin(t*2.2)*.05,npc.z).project(cam);if(_talkV.z<1){talkB.style.display='block';talkB.style.left=((_talkV.x*.5+.5)*innerWidth)+'px';talkB.style.top=((-_talkV.y*.5+.5)*innerHeight)+'px'}else talkB.style.display='none'}else talkB.style.display='none';if(dlgOn&&d>3.6)closeDlg()}
+talkB.style.display=(d<2.3&&!dlgOn)?'':'none';if(dlgOn&&d>3.6)closeDlg()}
 refreshBP();
 loadD();loadG();loadB();
 document.getElementById('rs').onclick=()=>{if(confirm('Reset semua progres (koleksi, bangunan, benda yang dihapus)?')){window.__rs=1;['iso3d_v2','iso3d_builds','iso3d_dels'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.reload()}};
@@ -452,7 +451,7 @@ grassFps(f);if(f<45){lowT+=.5;okT=0}else if(f>=57){okT+=.5;lowT=0}else lowT=okT=
 if(lowT>=2&&pr>.75){pr=Math.max(.75,pr-.25);R.setPixelRatio(pr);resize();lowT=0}else if(okT>=5&&pr<prMax){pr=Math.min(prMax,pr+.25);R.setPixelRatio(pr);resize();okT=0}}}
 step(dt);if(gait>0){stepD+=vsp*dt;if(stepD>(gait==2?1.25:.85)){stepD=0;sfx(T[Math.floor(py)][Math.floor(px)]==0?'step0':'step1')}}else stepD=.5;
 const bob=moving&&!mixer?Math.abs(Math.sin(t*11))*.06:0;pl.position.set(px,pz+bob,py);pl.rotation.y=fa+YAW;charTick();if(mixer){anim();mixer.update(dt)}idleFx(t,dt);gsh.visible=!!chr&&pl.visible&&!cs;gsh.position.set(px,pz+.04,py);
-items.forEach((m,k)=>{m.rotation.y=t*1.2+k;});waterMat.map.offset.x=(t*.03)%1;
+items.forEach((m,k)=>{m.rotation.y=t*1.2+k;});if(window._waterGLBMesh)window._waterGLBMesh.position.y=Math.sin(t*1.2)*.02;
 tgt.lerp(_v.set(px,pz,py),Math.min(1,dt*8));cam.position.set(tgt.x+20,tgt.y+20,tgt.z+20);cam.lookAt(tgt);sun.position.set(tgt.x+9,tgt.y+16,tgt.z+6);sun.target.position.copy(tgt);
 if(Math.abs(cam.zoom-zoom)>.001){cam.zoom+=(zoom-cam.zoom)*Math.min(1,dt*12);cam.updateProjectionMatrix()}
 const zs=Math.max(9,Math.min(16,12/cam.zoom));if(Math.abs(sc_.right-zs)>.25){sc_.left=sc_.bottom=-zs;sc_.right=sc_.top=zs;sc_.updateProjectionMatrix();sd=40}
