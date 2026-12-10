@@ -1,6 +1,6 @@
 /* Service worker sederhana: cache three.js (CDN) dan file GLB agar kunjungan kedua cepat/offline.
    Naikkan V setiap kali kamu mengganti file GLB atau index.html agar cache lama dibuang. */
-const V='iso3d-v2',CDN=/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)$/;
+const V='iso3d-v9',CDN=/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)$/;
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
