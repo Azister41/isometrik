@@ -337,11 +337,13 @@ mmX.translate(px*c,py*c);mmX.rotate(-fa);mmX.fillStyle='#fff';mmX.strokeStyle='#
 const NPCN='Pak Tani',QUESTS=[{n:5,r:'bench',rn:'Bangku 🪑',t:'Halo! Bisa bantu aku? Kumpulkan 5 bunga untukku, nanti kuberi bangku untuk dibangun.'},{n:10,r:'bridge',rn:'Jembatan 🌉',t:'Terima kasih! Sekarang aku butuh 10 bunga lagi. Hadiahnya jembatan untuk menyeberangi kolam.'}];
 function refreshBP(){renderBP()}
 let npc=null,npcM=null,npcMix=null,npcIdle=null,npcWave=null,dlgOn=false;
+let npcHouseG=null,npcHouseM=null;
+function setupNpcHouse(gl){if(!npcHouseG||npcHouseM===gl.scene)return;fitModel(gl,'w',1.8);while(npcHouseG.children.length)npcHouseG.remove(npcHouseG.children[0]);npcHouseM=gl.scene;npcHouseG.add(npcHouseM);}
 const npcMk=new THREE.Mesh(new THREE.OctahedronGeometry(.1).scale(1,1.4,1),M({color:'#ffe14a',emissive:'#ffcc00',emissiveIntensity:.8}));npcMk.visible=false;scene.add(npcMk);
 (function(){const ok=(i,j)=>{if(i<1||j<1||i>N-4||j>N-4)return false;const h=Hh[j][i];for(let a=0;a<3;a++)for(let b=0;b<3;b++){const x=i+a,y=j+b;if(T[y][x]!==0||(O[y][x]&&!O[y][x].k)||Hh[y][x]!==h)return false}return true};
 let best=null,bd=1e9;for(let j=0;j<N-3;j++)for(let i=0;i<N-3;i++){const d=Math.hypot(i+1-SX,j+1-SY);if(d>=4&&d<bd&&ok(i,j)){bd=d;best=[i,j]}}if(!best){console.warn('[npc] tidak ada lahan datar untuk rumah NPC');return}
 const [i,j]=best;for(let a=0;a<3;a++)for(let b=0;b<3;b++)if(O[j+b][i+a]&&O[j+b][i+a].k)delWorld(i+a,j+b,0);
-const y=Hh[j][i]*HU,hg=mkB('house');hg.position.set(i+1,y,j+1);scene.add(hg);
+const y=Hh[j][i]*HU;const hg=new THREE.Group();hg.position.set(i+1,y,j+1);scene.add(hg);hg.add(mkB('house'));npcHouseG=hg;
 [[i,j],[i+1,j],[i,j+1],[i+1,j+1],[i+1,j+2]].forEach(([a,b])=>{O[b][a]={b:1,npc:1};gcell(a,b)});
 const g=new THREE.Group(),ph=[],P2=(geo,c,px_,py_)=>{const m=new THREE.Mesh(geo,M({color:c}));m.position.set(0,py_,0);m.castShadow=true;g.add(m);ph.push(m)};
 P2(new THREE.CylinderGeometry(.17,.2,.4,12),'#e0a030',0,.38);P2(new THREE.SphereGeometry(.15,16,12),'#ffd5a8',0,.75);P2(new THREE.CylinderGeometry(.26,.26,.03,16),'#c9a23a',0,.88);P2(new THREE.CylinderGeometry(.12,.14,.1,12),'#c9a23a',0,.92);
@@ -385,7 +387,7 @@ xb.onclick=()=>{if(cs)scene.remove(cs);cs=null;pl.visible=true;blob.visible=fals
 fin.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{await loadChar(r.result);if(cs){try{localStorage.setItem('iso3d_char',r.result)}catch(x){hint('Karakter aktif, tapi terlalu besar untuk disimpan')}}};r.readAsDataURL(f);e.target.value=''};
 try{const sv=localStorage.getItem('iso3d_char');if(sv)loadChar(sv)}catch(e){}
 /* ---- karakter GLB (karakter/karakter.glb) ---- */
-const GLB='karakter/karakter.glb',CHAR_H=1.0,YAW=0;let mixer=null,aW=null,aI=null,aR=null,gait=0,was=-1,chr=null,chrS=null,idleK=0;
+const GLB='karakter/karakter.glb',HOUSE_GLB='building/rumah1.glb',CHAR_H=1.0,YAW=0;let mixer=null,aW=null,aI=null,aR=null,gait=0,was=-1,chr=null,chrS=null,idleK=0;
 const LM=new THREE.LoadingManager();LM.onError=u=>console.warn('[aset] gagal memuat:',u);const GL=new THREE.GLTFLoader(LM);if(window.MeshoptDecoder)GL.setMeshoptDecoder(MeshoptDecoder);
 function setupChar(gl){if(chr)return;hint('Analog kiri bawah / WASD untuk jalan · 🔨 untuk membangun');const m=gl.scene;gl.animations.forEach(c=>{c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name))});m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
 const SB=()=>{m.updateMatrixWorld(true);const bx=new THREE.Box3(),v=new THREE.Vector3();m.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.update();const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=3){o.boneTransform(i,v);bx.expandByPoint(v.applyMatrix4(o.matrixWorld))}}});return bx.isEmpty()?new THREE.Box3().setFromObject(m):bx};
@@ -484,12 +486,12 @@ else{const k=msCur;await sv(k);parseG(buf,gl=>{makeCustom(k,gl);rebuildCustom(k)
 gid('msDel').onclick=()=>{if(msCur=='npc'){MSET.npc={s:1,yaw:0,y:0};msSave();idbP('npc',null).catch(()=>{});if(npcM){npc.hold.remove(npcM);npcM=npcMix=npcIdle=npcWave=null;npc.ph.forEach(c=>c.visible=true);if(ASSET.npc&&ASSET.npc.ok)setupNpc(ASSET.npc.g)}applyNpcSet();msShow();hint('NPC kembali ke bawaan')}
 else{const k=msCur;if(!confirm('Hapus objek ini beserta semua yang sudah dibangun?'))return;rp=1;builds.filter(b=>b.k==k).forEach(b=>removeAt(b.i,b.j));rp=0;delete CM[k];delete MSET.c[k];msSave();idbP(k,null).catch(()=>{});const n=BI.findIndex(x=>x[0]==k);if(n>=0)BI.splice(n,1);renderBP();if(bsel==k)setSel('house');msCur='npc';msOpts();msShow()}};
 /* ---- sistem loading aset ---- */
-const ASSET={},fileP={},FILES=[['char',GLB],['idle','karakter/idle.glb'],['run','karakter/running.glb'],['npc','karakter/npc.glb']];
+const ASSET={},fileP={},FILES=[['char',GLB],['idle','karakter/idle.glb'],['run','karakter/running.glb'],['npc','karakter/npc.glb'],['houseNpc',HOUSE_GLB]];
 const LD=document.getElementById('ld'),LF=document.getElementById('ldf'),LP=document.getElementById('ldp'),LMsg=document.getElementById('ldm'),RT=document.getElementById('rt');
 function updP(){const p=FILES.reduce((a,[k])=>a+(fileP[k]||0),0)/FILES.length;LF.style.width=p*100+'%';LP.textContent=Math.round(p*100)+'%'}
 function hideLD(){LD.classList.add('off');setTimeout(()=>{LD.style.display='none'},600)}
 function loadGLB(k,u){return new Promise(res=>GL.load(u,g=>{fileP[k]=1;updP();res({ok:1,g})},e=>{if(e.total){fileP[k]=e.loaded/e.total;updP()}},err=>{console.warn('[aset] GAGAL memuat '+u+' ('+k+'):',err&&err.message||err);fileP[k]=1;updP();res({ok:0,u})}))}
-function applyAssets(){if(ASSET.npc&&ASSET.npc.ok&&!npcM)setupNpc(ASSET.npc.g);if(ASSET.char&&ASSET.char.ok&&!chr)setupChar(ASSET.char.g);else loadIdle(chr)}
+function applyAssets(){if(ASSET.houseNpc&&ASSET.houseNpc.ok)setupNpcHouse(ASSET.houseNpc.g);if(ASSET.npc&&ASSET.npc.ok&&!npcM)setupNpc(ASSET.npc.g);if(ASSET.char&&ASSET.char.ok&&!chr)setupChar(ASSET.char.g);else loadIdle(chr)}
 function badFiles(){return FILES.filter(([k])=>{const a=ASSET[k];return(!a||!a.ok)&&(k=='char'||(k=='idle'&&!aI)||(k=='run'&&!aR))}).map(f=>f[1])}
 async function boot(){RT.hidden=true;LD.style.display='';LD.classList.remove('off');
 if(location.protocol=='file:'){LMsg.textContent='Jalankan lewat server/GitHub Pages — file GLB tidak bisa dimuat dari file://. Memakai karakter bawaan.';console.warn('[aset] halaman dibuka lewat file://; GLB tidak dimuat');setTimeout(hideLD,3500);return}
