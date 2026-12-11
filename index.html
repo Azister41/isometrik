@@ -389,7 +389,6 @@ const npcMk=new THREE.Mesh(new THREE.OctahedronGeometry(.1).scale(1,1.4,1),M({co
 const NPC_AT='c_rumah5'; /* NPC berdiri di depan rumah ini (c_rumah2 .. c_rumah5) */
 (function(){const sp=HOUSE_SPOTS.find(s=>s.k==NPC_AT&&s.i>=0)||HOUSE_SPOTS.find(s=>s.i>=0);if(!sp){console.warn('[npc] tidak ada rumah untuk NPC');return}
 const r=((((sp.yaw%360)+360)%360)/90)|0,F=[[0,1],[1,0],[0,-1],[-1,0]][r],nx=sp.i+1+F[0]*1.9,nz=sp.j+1+F[1]*1.9,ci=Math.floor(nx),cj=Math.floor(nz),y=Hh[cj][ci]*HU;
-if(!O[cj][ci]){O[cj][ci]={b:1,npc:1};gcell(ci,cj)}
 const g=new THREE.Group(),ph=[],P2=(geo,c,px_,py_)=>{const m=new THREE.Mesh(geo,M({color:c}));m.position.set(0,py_,0);m.castShadow=true;g.add(m);ph.push(m)};
 P2(new THREE.CylinderGeometry(.17,.2,.4,12),'#e0a030',0,.38);P2(new THREE.SphereGeometry(.15,16,12),'#ffd5a8',0,.75);P2(new THREE.CylinderGeometry(.26,.26,.03,16),'#c9a23a',0,.88);P2(new THREE.CylinderGeometry(.12,.14,.1,12),'#c9a23a',0,.92);
 const hold=new THREE.Group();g.add(hold);g.position.set(nx,y,nz);g.rotation.y=r*Math.PI/2;scene.add(g);npc={x:nx,z:nz,y,g,ph,hold}})();
@@ -403,23 +402,34 @@ const g=new THREE.Group(),ph=[],P3=(geo,c,y)=>{const m=new THREE.Mesh(geo,M({col
 P3(GQ('CylinderGeometry',.17,.2,.4,12),d.col,.38);P3(GQ('SphereGeometry',.15,16,12),'#ffd5a8',.75);P3(GQ('SphereGeometry',.165,16,8,0,Math.PI*2,0,Math.PI/2),'#4a3a2a',.8);
 const hold=new THREE.Group();g.add(hold);const y=Hh[Math.floor(sz)][Math.floor(sx)]*HU;g.position.set(sx,y,sz);scene.add(g);
 wnd.push({...d,x:sx,z:sz,y,g,ph,hold,m:null,mix:null,aI:null,aW:null,path:null,wait:1+Math.random()*3,fa:0,faT:0,mv:-1,stuck:0})});
+if(npc)wnd.push({k:'npc',aya:1,col:'#ffe14a',x:npc.x,z:npc.z,y:npc.y,g:npc.g,ph:npc.ph,hold:npc.hold,m:null,mix:null,aI:null,aW:null,path:null,wait:3,fa:npc.g.rotation.y,faT:npc.g.rotation.y,mv:-1,stuck:0,home:[Math.floor(npc.x),Math.floor(npc.z)],rad:7,stopR:2.3});
 const wClip=(arr,re)=>arr&&arr.find(a=>re.test(a.name));
+const _q0=new THREE.Quaternion(),_q1=new THREE.Quaternion();
+function legSwing(c){const tr=c.tracks.find(t=>/upleg.*\.quaternion$/i.test(t.name));if(!tr)return 0;const v=tr.values;_q0.fromArray(v,0);let m=0;for(let i=4;i<v.length;i+=4){_q1.fromArray(v,i);m=Math.max(m,_q0.angleTo(_q1))}return m}
+/* pilih klip: pakai nama kalau jelas, kalau tidak ukur ayunan paha (>20° = jalan/lari, kecil = idle) */
+function pickClips(an){an=an||[];let i=wClip(an,/idle|diam|stand|breath/i),w=wClip(an,/walk|jalan/i);an.forEach(c=>{if(c===i||c===w||/wave|talk|greet|hello/i.test(c.name))return;if(legSwing(c)>.35){if(!w)w=c}else if(!i)i=c});return{i,w}}
+const hasSkin=m=>{let k=0;m.traverse(o=>{if(o.isSkinnedMesh)k=1});return k};
+const rotOnly=c=>{if(!c)return null;const k=c.clone();k.tracks=k.tracks.filter(t=>/\.quaternion$/.test(t.name));return k};
+function borrowIdle(){const ia=typeof ASSET!='undefined'&&ASSET.idle&&ASSET.idle.ok&&ASSET.idle.g.animations,ca=ASSET.char&&ASSET.char.ok&&ASSET.char.g.animations;return rotOnly((ia&&ia[0])||pickClips(ca).i)}
 /* npc cuma punya idle → pinjam animasi jalan karakter utama (rotasi tulang saja, jadi aman beda proporsi) */
-function borrowWalk(){const ca=ASSET.char&&ASSET.char.ok&&ASSET.char.g.animations,ra=ASSET.run&&ASSET.run.ok&&ASSET.run.g.animations,c=wClip(ca,/walk|jalan/i)||(ra&&ra[0]);if(!c)return null;const k=c.clone();k.tracks=k.tracks.filter(t=>/\.quaternion$/.test(t.name));return k}
-function setupWanderers(){wnd.forEach(w=>{const a=ASSET[w.k];
+function borrowWalk(){const ca=ASSET.char&&ASSET.char.ok&&ASSET.char.g.animations,ra=ASSET.run&&ASSET.run.ok&&ASSET.run.g.animations;return rotOnly(pickClips(ca).w||(ra&&ra[0]))}
+function setupWanderers(){wnd.forEach(w=>{if(w.aya)return wBorrow(w);const a=ASSET[w.k];
 if(a&&!a.ok&&!w.warn){w.warn=1;console.warn('[npc] karakter/'+w.k+'.glb belum ada, pakai placeholder')}
-if(a&&a.ok&&!w.m){fitModel(a.g,'h',CHAR_H);const m=a.g.scene;w.ph.forEach(c=>c.visible=false);w.hold.add(m);w.m=m;const an=a.g.animations||[];w.mix=new THREE.AnimationMixer(m);
-const i=wClip(an,/idle|diam|stand/i)||an[0];if(i)w.aI=w.mix.clipAction(i).play();const wk=wClip(an,/walk|jalan/i);if(wk&&wk!==i)w.aW=w.mix.clipAction(wk);w.mv=-1}
-if(w.m&&!w.aW&&!w.bw){const b=borrowWalk();if(b){w.bw=1;w.aW=w.mix.clipAction(b);w.mv=-1}}})}
+if(a&&a.ok&&!w.m){fitModel(a.g,'h',CHAR_H);const m=a.g.scene;w.ph.forEach(c=>c.visible=false);w.hold.add(m);w.m=m;w.skin=hasSkin(m);
+if(w.skin){w.mix=new THREE.AnimationMixer(m);const pc=pickClips(a.g.animations);if(pc.i)w.aI=w.mix.clipAction(pc.i);if(pc.w)w.aW=w.mix.clipAction(pc.w)}w.mv=-1}
+wBorrow(w)})}
+/* yang belum punya idle / jalan → pinjam dari karakter utama (idle.glb, walk karakter, running.glb) */
+function wBorrow(w){if(!w.m||!w.skin||!w.mix)return;if(!w.aI&&!w.bi){const c=borrowIdle();if(c){w.bi=1;w.aI=w.mix.clipAction(c);if(w.aya)npcIdle=w.aI;w.mv=-1}}
+if(!w.aW&&!w.bw){const c=borrowWalk();if(c){w.bw=1;w.aW=w.mix.clipAction(c);w.mv=-1}}}
 function wTarget(w){const ci=Math.floor(w.x),cj=Math.floor(w.z),ks=Object.keys(DOOR);
 for(let n=0;n<8;n++){let c=null;const r=Math.random();
-if(r<.3&&ks.length){const d=DOOR[ks[Math.random()*ks.length|0]];c=d[Math.random()*d.length|0]}
-else{const tt=r<.8?1:0;for(let m=0;m<40&&!c;m++){const x=Math.random()*N|0,y=Math.random()*N|0;if(T[y][x]==tt&&!(O[y][x]&&O[y][x].b))c=[x,y]}}
+if(r<.3&&ks.length&&!w.home){const d=DOOR[ks[Math.random()*ks.length|0]];c=d[Math.random()*d.length|0]}
+else{const tt=r<.8?1:0;for(let m=0;m<60&&!c;m++){const x=w.home?w.home[0]+Math.round((Math.random()*2-1)*w.rad):Math.random()*N|0,y=w.home?w.home[1]+Math.round((Math.random()*2-1)*w.rad):Math.random()*N|0;if(inMap(x,y)&&(T[y][x]==tt||(w.home&&T[y][x]<2))&&!(O[y][x]&&O[y][x].b))c=[x,y]}}
 if(!c||(c[0]==ci&&c[1]==cj))continue;const p=gpath(ci,cj,(x,y)=>x==c[0]&&y==c[1],wPass,wCost,.6);if(p&&p.length)return p}return null}
-function wSetAnim(w,walk){if(w.mv===walk||!w.mix)return;const first=w.mv<0;w.mv=walk;const on=walk&&w.aW?w.aW:w.aI,off=on===w.aW?w.aI:w.aW;
+function wSetAnim(w,walk){if(w.mv===walk||!w.mix)return;const first=w.mv<0;w.mv=walk;const on=walk&&w.aW?w.aW:(w.aI||w.aW),off=on===w.aW?w.aI:w.aW;
 if(off&&off!==on)first?off.stop():off.fadeOut(.25);if(on){on.enabled=true;on.setEffectiveWeight(1);first?on.reset().play():on.reset().fadeIn(.25).play()}}
 function wanderTick(dt,t){wMoving=0;wnd.forEach((w,n)=>{const dxp=px-w.x,dzp=py-w.z;let walk=0;
-if(dxp*dxp+dzp*dzp<2.25)w.faT=Math.atan2(dxp,dzp);/* pemain dekat: berhenti & menoleh */
+const sr=w.stopR||1.5;if(dxp*dxp+dzp*dzp<sr*sr||(w.aya&&dlgOn))w.faT=Math.atan2(dxp,dzp);/* pemain dekat: berhenti & menoleh */
 else if(w.wait>0)w.wait-=dt;
 else{if(!w.path||!w.path.length){w.path=wTarget(w);if(!w.path)w.wait=2}
 if(w.path&&w.path.length){const[ci,cj]=w.path[0],fi=Math.floor(w.x),fj=Math.floor(w.z);
@@ -431,13 +441,15 @@ if(l<=sp){w.x=tx;w.z=tz;w.path.shift();if(!w.path.length)w.wait=2+Math.random()*
 if(l>1e-3)w.faT=Math.atan2(ax,az);walk=1}}}
 let df=w.faT-w.fa;df=Math.atan2(Math.sin(df),Math.cos(df));w.fa+=df*Math.min(1,dt*8);
 w.y+=(Hh[Math.floor(w.z)][Math.floor(w.x)]*HU-w.y)*Math.min(1,dt*10);
-const bob=walk&&!w.aW?Math.abs(Math.sin(t*9+n*2))*.05:0;w.g.position.set(w.x,w.y+bob,w.z);w.g.rotation.y=w.fa;wSetAnim(w,walk);
-const near=(w.x-px)**2+(w.z-py)**2<400;if(w.mix&&near)w.mix.update(dt);if(walk&&near)wMoving=1})}
+const bob=walk&&!(w.skin&&w.aW)?Math.abs(Math.sin(t*9+n*2))*.05:0;w.g.position.set(w.x,w.y+bob,w.z);w.g.rotation.y=w.fa;if(w.aya){npc.x=w.x;npc.z=w.z;npc.y=w.y}if(!(w.aya&&npcWave&&npcWave.isRunning()))wSetAnim(w,walk);
+const near=(w.x-px)**2+(w.z-py)**2<400;if(w.mix&&near&&!w.aya)w.mix.update(dt);if(walk&&near)wMoving=1})}
 function applyNpcSet(){if(!npc)return;const S=MSET.npc;npc.hold.scale.setScalar(S.s);npc.hold.rotation.y=S.yaw*Math.PI/180;npc.hold.position.y=S.y;sd=40}
 function setupNpc(gl,force){if(!npc||(npcM&&!force))return;if(npcM){npc.hold.remove(npcM);npcM=npcMix=npcIdle=npcWave=null}
 fitModel(gl,'h',CHAR_H);const m=gl.scene;npc.ph.forEach(c=>c.visible=false);npc.hold.add(m);npcM=m;applyNpcSet();
-if(gl.animations.length){npcMix=new THREE.AnimationMixer(m);const f=re=>gl.animations.find(a=>re.test(a.name)),i=f(/idle|diam|stand/i)||gl.animations[0],w=f(/wave|talk|greet|hello/i);npcIdle=npcMix.clipAction(i).play();
-if(w&&w!==i){npcWave=npcMix.clipAction(w);npcWave.setLoop(THREE.LoopOnce,1);npcMix.addEventListener('finished',()=>npcIdle.reset().fadeIn(.3).play())}}}
+const aw=wnd.find(x=>x.aya);if(aw){aw.m=m;aw.skin=hasSkin(m);aw.mix=null;aw.aI=aw.aW=null;aw.bi=aw.bw=0;aw.mv=-1}
+if(aw&&aw.skin){npcMix=new THREE.AnimationMixer(m);aw.mix=npcMix;const an=gl.animations,pc=pickClips(an),w=wClip(an,/wave|talk|greet|hello/i);if(pc.i)npcIdle=aw.aI=npcMix.clipAction(pc.i);if(pc.w)aw.aW=npcMix.clipAction(pc.w);
+if(w){npcWave=npcMix.clipAction(w);npcWave.setLoop(THREE.LoopOnce,1);npcMix.addEventListener('finished',e=>{if(e.action===npcWave&&npcIdle)npcIdle.reset().fadeIn(.3).play()})}
+if(typeof ASSET!='undefined')wBorrow(aw)}}
 const talkB=document.createElement('button'),dlgEl=document.createElement('div');talkB.id='talk';talkB.setAttribute('aria-label','Bicara');talkB.innerHTML='<img src="ui/bicara.png" alt="Bicara" onerror="this.style.display=\'none\';this.parentElement.textContent=\'💬\';this.parentElement.style.fontSize=\'28px\';this.parentElement.style.background=\'rgba(40,50,60,.85)\';this.parentElement.style.borderRadius=\'50%\'">';talkB.style.display='none';document.body.appendChild(talkB);
 dlgEl.id='dlg';dlgEl.style.display='none';dlgEl.innerHTML='<b id="qdn"></b><p id="qtx"></p><div><button id="qdg"></button><button id="qdc">Tutup</button></div>';document.body.appendChild(dlgEl);
 const qdn=document.getElementById('qdn'),qtx=document.getElementById('qtx'),qdg=document.getElementById('qdg'),qdc=document.getElementById('qdc');
@@ -581,7 +593,7 @@ msF.onchange=async()=>{const f=msF.files[0];msF.value='';if(!f)return;const buf=
 if(msMode=='new'){const name=(prompt('Nama objek:',f.name.replace(/\.glb$/i,''))||'Objek').slice(0,14),size=prompt('Ukuran petak (1 atau 2):','1')=='2'?2:1,id='c_'+Date.now().toString(36);MSET.c[id]={name,size,s:1,yaw:0,y:0};msSave();await sv(id);parseG(buf,gl=>{makeCustom(id,gl);msCur=id;msOpts();msShow();hint('Objek "'+name+'" masuk menu 🔨')})}
 else if(msCur=='npc'){await sv('npc');parseG(buf,gl=>{setupNpc(gl,1);hint('Model NPC diganti')})}
 else{const k=msCur;await sv(k);parseG(buf,gl=>{makeCustom(k,gl);rebuildCustom(k);hint('Model diganti')})}};
-gid('msDel').onclick=()=>{if(msCur=='npc'){MSET.npc={s:1,yaw:0,y:0};msSave();idbP('npc',null).catch(()=>{});if(npcM){npc.hold.remove(npcM);npcM=npcMix=npcIdle=npcWave=null;npc.ph.forEach(c=>c.visible=true);if(ASSET.npc&&ASSET.npc.ok)setupNpc(ASSET.npc.g)}applyNpcSet();msShow();hint('NPC kembali ke bawaan')}
+gid('msDel').onclick=()=>{if(msCur=='npc'){MSET.npc={s:1,yaw:0,y:0};msSave();idbP('npc',null).catch(()=>{});if(npcM){npc.hold.remove(npcM);npcM=npcMix=npcIdle=npcWave=null;npc.ph.forEach(c=>c.visible=true);{const aw=wnd.find(x=>x.aya);if(aw){aw.m=aw.mix=aw.aI=aw.aW=null;aw.skin=0}}if(ASSET.npc&&ASSET.npc.ok)setupNpc(ASSET.npc.g)}applyNpcSet();msShow();hint('NPC kembali ke bawaan')}
 else{const k=msCur;if(!confirm('Hapus objek ini beserta semua yang sudah dibangun?'))return;rp=1;builds.filter(b=>b.k==k).forEach(b=>removeAt(b.i,b.j));rp=0;delete CM[k];delete MSET.c[k];msSave();idbP(k,null).catch(()=>{});const n=BI.findIndex(x=>x[0]==k);if(n>=0)BI.splice(n,1);renderBP();if(bsel==k)setSel('house');msCur='npc';msOpts();msShow()}};
 /* ---- sistem loading aset ---- */
 const ASSET={},fileP={},FILES=[['char',GLB],['idle','karakter/idle.glb'],['run','karakter/running.glb'],['npc','karakter/npc.glb'],['npc2','karakter/npc2.glb'],['npc3','karakter/npc3.glb'],['npc4','karakter/npc4.glb'],['rumah1','building/rumah1.glb'],['rumah2','building/rumah2.glb'],['rumah3','building/rumah3.glb'],['rumah4','building/rumah4.glb'],['rumah5','building/rumah5.glb']];
