@@ -112,6 +112,22 @@ for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(Math.hypot(i-22,j-5)<3.2){T[j][i]=3;H
 for(let j=N-2;j>=6;j--){const i=14+Math.round(Math.sin(j*.35)*4);[i,i+1].forEach(a=>{if(T[j][a]!==3){T[j][a]=1;Hh[j][a]=0}})}
 /* ratain tanah di zona 4 rumah baru (2x2 + buffer 1) */
 HOUSE_SPOTS.forEach(s=>{for(let a=-1;a<3;a++)for(let b=-1;b<3;b++){const x=s.i+a,y=s.j+b;if(x>=0&&y>=0&&x<N&&y<N&&T[y][x]!==3&&T[y][x]<4){T[y][x]=0;Hh[y][x]=0;}}});
+/* ---- pathfinder grid (Dijkstra + penalti belok): dipakai buat jalan tanah & NPC pejalan ---- */
+const G4=[[1,0],[-1,0],[0,1],[0,-1]];
+function gpath(si,sj,goal,pass,cost,turn){const S=N*N*5,g=new Float32Array(S).fill(1e9),from=new Int32Array(S).fill(-1),H=[],
+push=(c,q)=>{H.push([c,q]);let n=H.length-1;while(n){const p=(n-1)>>1;if(H[p][0]<=H[n][0])break;[H[p],H[n]]=[H[n],H[p]];n=p}},
+pop=()=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let n=0;for(;;){const a=2*n+1,b=a+1;let m=n;if(a<H.length&&H[a][0]<H[m][0])m=a;if(b<H.length&&H[b][0]<H[m][0])m=b;if(m==n)break;[H[m],H[n]]=[H[n],H[m]];n=m}}return t};
+const s0=(sj*N+si)*5+4;g[s0]=0;push(0,s0);
+while(H.length){const[c,q]=pop();if(c>g[q])continue;const cell=(q/5)|0,d=q%5,i=cell%N,j=(cell/N)|0;
+if(q!==s0&&goal(i,j)){const out=[];let z=q;while(z!==s0){const cc=(z/5)|0;out.push([cc%N,(cc/N)|0]);z=from[z]}return out.reverse()}
+for(let n=0;n<4;n++){const x=i+G4[n][0],y=j+G4[n][1];if(!pass(x,y,i,j))continue;const nc=c+cost(x,y)+(d<4&&d!==n?turn:0),ns=(y*N+x)*5+n;if(nc<g[ns]){g[ns]=nc;from[ns]=q;push(nc,ns)}}}return null}
+/* jalan tanah dari depan pintu tiap rumah ke jalan utama (atau jalan rumah lain) */
+const DOOR={},inMap=(x,y)=>x>=0&&y>=0&&x<N&&y<N,onFoot=(x,y)=>HOUSE_SPOTS.some(h=>h.i>=0&&x>=h.i&&x<=h.i+1&&y>=h.j&&y<=h.j+1);
+HOUSE_SPOTS.forEach(s=>{if(s.i<0)return;const r=((((s.yaw%360)+360)%360)/90)|0,F=[[0,1],[1,0],[0,-1],[-1,0]][r],fc=[];
+for(let a=0;a<2;a++){const x=s.i+(F[0]?(F[0]>0?2:-1):a),y=s.j+(F[1]?(F[1]>0?2:-1):a);if(inMap(x,y)&&T[y][x]!==3&&T[y][x]<4)fc.push([x,y])}
+if(!fc.length)return;DOOR[s.k]=fc;const own=new Set(fc.map(([x,y])=>y*N+x));
+const p=gpath(fc[0][0],fc[0][1],(x,y)=>T[y][x]==1&&!own.has(y*N+x),(x,y)=>inMap(x,y)&&T[y][x]!==3&&T[y][x]<4&&!onFoot(x,y),(x,y)=>T[y][x]==1?.2:T[y][x]==2?1.6:1+Hh[y][x]*3,2);
+fc.forEach(([x,y])=>{T[y][x]=1;Hh[y][x]=0});if(p)p.forEach(([x,y])=>{if(T[y][x]!==2){T[y][x]=1;Hh[y][x]=0}});else console.warn('[jalan] tidak ketemu rute dari '+s.k)});
 const SX=14,SY=N-3,HU=.5,WU=.9;
 const D=new THREE.Object3D(),box=(h)=>new THREE.BoxGeometry(1,h,1);
 function inst(geo,mat,arr,vary){const m=new THREE.InstancedMesh(geo,mat,Math.max(1,arr.length));const c=new THREE.Color();arr.forEach((a,i)=>{D.position.set(a[0],a[1],a[2]);D.rotation.set(0,a[3]||0,0);D.scale.set(a[4]||1,a[5]||1,a[6]||1);D.updateMatrix();m.setMatrixAt(i,D.matrix);if(vary)m.setColorAt(i,c.setScalar(.9+hash(i,7)*.16))});m.count=arr.length;m.castShadow=false;m.receiveShadow=true;scene.add(m);return m}
@@ -157,7 +173,7 @@ let bm=0,bpOpen=0,btab='build',bsel='house',bdown=0,lc=null,brot=0,cur=null,rp=0
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(bm){bdown=1;cur=[];lc=pickC(e);ghost(lc);act(lc);return}ox=e.clientX;oy=e.clientY;vec=[0,0]};
 cv.onpointermove=e=>{if(bm){const c=pickC(e);ghost(c);if(bdown&&c&&(!lc||c.i!=lc.i||c.j!=lc.j))act(c);lc=c;return}if(!vec)return;const a=e.clientX-ox,b=e.clientY-oy,l=Math.hypot(a,b);vec=l>14?[a/l,b/l]:[0,0]};cv.onpointerup=()=>{vec=null;bdown=0;commitG()};
 function blocked(x,y,cur){const i=Math.floor(x),j=Math.floor(y);if(i<0||j<0||i>=N||j>=N)return true;const t=T[j][i];if((t==3&&!(O[j][i]&&O[j][i].br))||t==4||t==5)return true;const o=O[j][i];if(o&&o.b)return true;return Hh[j][i]>cur+1}
-function free(x,y){const cur=Hh[Math.floor(py)][Math.floor(px)],r=.2;return![[-r,-r],[r,-r],[-r,r],[r,r]].some(([a,b])=>blocked(x+a,y+b,cur))}
+function free(x,y){const cur=Hh[Math.floor(py)][Math.floor(px)],r=.2;return![[-r,-r],[r,-r],[-r,r],[r,r]].some(([a,b])=>blocked(x+a,y+b,cur))&&!wnd.some(w=>{const d=Math.hypot(x-w.x,y-w.z);return d<.45&&d<Math.hypot(px-w.x,py-w.z)})}
 function step(dt){let a=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),b=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);const v=jv||vec;if(v&&(v[0]||v[1])){a=v[0];b=v[1]}
 const inp=!!(a||b);let tvx=0,tvy=0;if(a)sf=a>0?1:-1;
 if(inp){const mg=Math.hypot(a,b),jo=v&&v===jv,run=jo?mg>=.9:(!v&&(keys.ShiftLeft||keys.ShiftRight)),tsp=run?runSp:WALK*(jo?Math.min(1,mg/.9):1);let tx=a+b,ty=b-a;const l=Math.hypot(tx,ty);tx/=l;ty/=l;tvx=tx*tsp;tvy=ty*tsp;faT=Math.atan2(tx,ty)}
@@ -188,7 +204,7 @@ else if(k=='lamp'){A(GQ('CylinderGeometry',.04,.04,.7,6),cm('#3a3a40'),0,.35,0);
 else{A(B(.6,.35,.4),cm('#8a5a2b'),0,.18,0);A(B(.62,.1,.42),cm('#5a3a1a'),0,.4,0);A(B(.1,.12,.05),cm('#f1c40f'),0,.3,.21)}return g}
 function whyNot(k,i,j,s){const h=(Hh[j]||[])[i];for(let a=0;a<s;a++)for(let b=0;b<s;b++){const x=i+a,y=j+b;if(x<0||y<0||x>=N||y>=N)return'Di luar peta';const t=T[y][x];
 if(k=='bridge'){if(t!=3)return'Jembatan hanya di air';if(O[y][x])return'Ada objek'}else{if(t==3)return'Air';if(t>=4)return'Reruntuhan';if(O[y][x])return'Ada objek';if(Hh[y][x]!==h)return'Tile tidak rata'}
-if(k!='floor'&&Math.floor(px)==x&&Math.floor(py)==y)return'Ada pemain'}return builds.length>=MAXB?'Batas bangunan penuh':null}
+if(k!='floor'&&Math.floor(px)==x&&Math.floor(py)==y)return'Ada pemain';if(wnd.some(w=>Math.floor(w.x)==x&&Math.floor(w.z)==y))return'Ada NPC'}return builds.length>=MAXB?'Batas bangunan penuh':null}
 function canPlace(k,i,j,s){return!whyNot(k,i,j,s)}
 const FN=[[1,0],[-1,0],[0,1],[0,-1]];
 function connMask(i,j,r){let m=0;FN.forEach(([a,b],n)=>{const o=(O[j+b]||[])[i+a];if(o&&o.kk=='fence')m|=1<<n});return m||(r&1?12:3)}
@@ -361,6 +377,7 @@ if(col){mmSX.fillStyle=col;mmSX.beginPath();mmSX.arc((i+.5)*c,(j+.5)*c,r*c*1.3,0
 function mmTick(dt){mmT+=dt;if(mmT<.1)return;mmT=0;if(mmD)mmStatic();mmX.clearRect(0,0,MW,MW);mmX.drawImage(mmS,0,0);mmTr(mmX);const c=MC_;
 for(let j=0;j<N;j++)for(let i=0;i<N;i++){const o=O[j][i];if(o&&o.p){mmX.fillStyle=mmIC[o.t];mmX.beginPath();mmX.arc((i+.5)*c,(j+.5)*c,o.t=='langka'?c*.55:c*.4,0,6.2832);mmX.fill()}}
 if(npc&&QS.s<QUESTS.length){mmX.fillStyle='#ffe14a';mmX.strokeStyle='#000';mmX.lineWidth=.8;mmX.beginPath();mmX.arc(npc.x*c,npc.z*c,c*.7,0,6.2832);mmX.fill();mmX.stroke()}
+wnd.forEach(w=>{mmX.fillStyle=w.col;mmX.beginPath();mmX.arc(w.x*c,w.z*c,c*.55,0,6.2832);mmX.fill()});
 mmX.translate(px*c,py*c);mmX.rotate(-fa);mmX.fillStyle='#fff';mmX.strokeStyle='#123';mmX.lineWidth=1;mmX.beginPath();mmX.moveTo(0,c*1.5);mmX.lineTo(-c,-c);mmX.lineTo(0,-c*.4);mmX.lineTo(c,-c);mmX.closePath();mmX.fill();mmX.stroke();mmX.restore()}
 /* ---- NPC & misi ---- */
 const NPCN='Aya',QUESTS=[{n:5,r:'bench',rn:'Bangku 🪑',t:'Halo! Bisa bantu aku? Kumpulkan 5 bunga untukku, nanti kuberi bangku untuk dibangun.'},{n:10,r:'bridge',rn:'Jembatan 🌉',t:'Terima kasih! Sekarang aku butuh 10 bunga lagi. Hadiahnya jembatan untuk menyeberangi kolam.'}];
@@ -376,6 +393,46 @@ if(!O[cj][ci]){O[cj][ci]={b:1,npc:1};gcell(ci,cj)}
 const g=new THREE.Group(),ph=[],P2=(geo,c,px_,py_)=>{const m=new THREE.Mesh(geo,M({color:c}));m.position.set(0,py_,0);m.castShadow=true;g.add(m);ph.push(m)};
 P2(new THREE.CylinderGeometry(.17,.2,.4,12),'#e0a030',0,.38);P2(new THREE.SphereGeometry(.15,16,12),'#ffd5a8',0,.75);P2(new THREE.CylinderGeometry(.26,.26,.03,16),'#c9a23a',0,.88);P2(new THREE.CylinderGeometry(.12,.14,.1,12),'#c9a23a',0,.92);
 const hold=new THREE.Group();g.add(hold);g.position.set(nx,y,nz);g.rotation.y=r*Math.PI/2;scene.add(g);npc={x:nx,z:nz,y,g,ph,hold}})();
+/* ---- NPC pejalan: karakter/npc2.glb, npc3.glb, npc4.glb (sebelum model ada, tampil placeholder) ---- */
+const WN=[{k:'npc2',col:'#4a9a5a',at:'c_rumah2'},{k:'npc3',col:'#b04a8a',at:'c_rumah3'},{k:'npc4',col:'#3a6ab0',at:'c_rumah4'}],WSPD=1.2,wnd=[];
+let wMoving=0;
+const wPass=(x,y,pi,pj)=>{if(!inMap(x,y))return false;const t=T[y][x],o=O[y][x];if(t==4||t==5)return false;if(t==3&&!(o&&o.br))return false;if(o&&o.b)return false;return Hh[y][x]<=Hh[pj][pi]+1};
+const wCost=(x,y)=>T[y][x]==1||(O[y][x]&&O[y][x].br)?1:T[y][x]==2?1.5:3;
+WN.forEach((d,n)=>{const dc=DOOR[d.at];let sx=SX+.5+n-1,sz=SY-1.5;if(dc){const c=dc.find(([x,y])=>!O[y][x])||dc[0];sx=c[0]+.5;sz=c[1]+.5}
+const g=new THREE.Group(),ph=[],P3=(geo,c,y)=>{const m=new THREE.Mesh(geo,M({color:c}));m.position.y=y;m.castShadow=true;g.add(m);ph.push(m)};
+P3(GQ('CylinderGeometry',.17,.2,.4,12),d.col,.38);P3(GQ('SphereGeometry',.15,16,12),'#ffd5a8',.75);P3(GQ('SphereGeometry',.165,16,8,0,Math.PI*2,0,Math.PI/2),'#4a3a2a',.8);
+const hold=new THREE.Group();g.add(hold);const y=Hh[Math.floor(sz)][Math.floor(sx)]*HU;g.position.set(sx,y,sz);scene.add(g);
+wnd.push({...d,x:sx,z:sz,y,g,ph,hold,m:null,mix:null,aI:null,aW:null,path:null,wait:1+Math.random()*3,fa:0,faT:0,mv:-1,stuck:0})});
+const wClip=(arr,re)=>arr&&arr.find(a=>re.test(a.name));
+/* npc cuma punya idle → pinjam animasi jalan karakter utama (rotasi tulang saja, jadi aman beda proporsi) */
+function borrowWalk(){const ca=ASSET.char&&ASSET.char.ok&&ASSET.char.g.animations,ra=ASSET.run&&ASSET.run.ok&&ASSET.run.g.animations,c=wClip(ca,/walk|jalan/i)||(ra&&ra[0]);if(!c)return null;const k=c.clone();k.tracks=k.tracks.filter(t=>/\.quaternion$/.test(t.name));return k}
+function setupWanderers(){wnd.forEach(w=>{const a=ASSET[w.k];
+if(a&&!a.ok&&!w.warn){w.warn=1;console.warn('[npc] karakter/'+w.k+'.glb belum ada, pakai placeholder')}
+if(a&&a.ok&&!w.m){fitModel(a.g,'h',CHAR_H);const m=a.g.scene;w.ph.forEach(c=>c.visible=false);w.hold.add(m);w.m=m;const an=a.g.animations||[];w.mix=new THREE.AnimationMixer(m);
+const i=wClip(an,/idle|diam|stand/i)||an[0];if(i)w.aI=w.mix.clipAction(i).play();const wk=wClip(an,/walk|jalan/i);if(wk&&wk!==i)w.aW=w.mix.clipAction(wk);w.mv=-1}
+if(w.m&&!w.aW&&!w.bw){const b=borrowWalk();if(b){w.bw=1;w.aW=w.mix.clipAction(b);w.mv=-1}}})}
+function wTarget(w){const ci=Math.floor(w.x),cj=Math.floor(w.z),ks=Object.keys(DOOR);
+for(let n=0;n<8;n++){let c=null;const r=Math.random();
+if(r<.3&&ks.length){const d=DOOR[ks[Math.random()*ks.length|0]];c=d[Math.random()*d.length|0]}
+else{const tt=r<.8?1:0;for(let m=0;m<40&&!c;m++){const x=Math.random()*N|0,y=Math.random()*N|0;if(T[y][x]==tt&&!(O[y][x]&&O[y][x].b))c=[x,y]}}
+if(!c||(c[0]==ci&&c[1]==cj))continue;const p=gpath(ci,cj,(x,y)=>x==c[0]&&y==c[1],wPass,wCost,.6);if(p&&p.length)return p}return null}
+function wSetAnim(w,walk){if(w.mv===walk||!w.mix)return;const first=w.mv<0;w.mv=walk;const on=walk&&w.aW?w.aW:w.aI,off=on===w.aW?w.aI:w.aW;
+if(off&&off!==on)first?off.stop():off.fadeOut(.25);if(on){on.enabled=true;on.setEffectiveWeight(1);first?on.reset().play():on.reset().fadeIn(.25).play()}}
+function wanderTick(dt,t){wMoving=0;wnd.forEach((w,n)=>{const dxp=px-w.x,dzp=py-w.z;let walk=0;
+if(dxp*dxp+dzp*dzp<2.25)w.faT=Math.atan2(dxp,dzp);/* pemain dekat: berhenti & menoleh */
+else if(w.wait>0)w.wait-=dt;
+else{if(!w.path||!w.path.length){w.path=wTarget(w);if(!w.path)w.wait=2}
+if(w.path&&w.path.length){const[ci,cj]=w.path[0],fi=Math.floor(w.x),fj=Math.floor(w.z);
+const occ=(Math.floor(px)==ci&&Math.floor(py)==cj)||wnd.some((o,m)=>m!==n&&((Math.floor(o.x)==ci&&Math.floor(o.z)==cj)||(o.path&&o.path[0]&&o.path[0][0]==ci&&o.path[0][1]==cj&&m<n)));
+if(!wPass(ci,cj,fi,fj))w.path=null;/* ada bangunan baru di jalur → cari rute ulang */
+else if(occ){w.stuck+=dt;if(w.stuck>1.5){w.stuck=0;w.path=null;w.wait=.4+Math.random()}}
+else{w.stuck=0;const tx=ci+.5,tz=cj+.5,ax=tx-w.x,az=tz-w.z,l=Math.hypot(ax,az),sp=WSPD*dt*(T[fj][fi]==1?1:.85);
+if(l<=sp){w.x=tx;w.z=tz;w.path.shift();if(!w.path.length)w.wait=2+Math.random()*5}else{w.x+=ax/l*sp;w.z+=az/l*sp}
+if(l>1e-3)w.faT=Math.atan2(ax,az);walk=1}}}
+let df=w.faT-w.fa;df=Math.atan2(Math.sin(df),Math.cos(df));w.fa+=df*Math.min(1,dt*8);
+w.y+=(Hh[Math.floor(w.z)][Math.floor(w.x)]*HU-w.y)*Math.min(1,dt*10);
+const bob=walk&&!w.aW?Math.abs(Math.sin(t*9+n*2))*.05:0;w.g.position.set(w.x,w.y+bob,w.z);w.g.rotation.y=w.fa;wSetAnim(w,walk);
+const near=(w.x-px)**2+(w.z-py)**2<400;if(w.mix&&near)w.mix.update(dt);if(walk&&near)wMoving=1})}
 function applyNpcSet(){if(!npc)return;const S=MSET.npc;npc.hold.scale.setScalar(S.s);npc.hold.rotation.y=S.yaw*Math.PI/180;npc.hold.position.y=S.y;sd=40}
 function setupNpc(gl,force){if(!npc||(npcM&&!force))return;if(npcM){npc.hold.remove(npcM);npcM=npcMix=npcIdle=npcWave=null}
 fitModel(gl,'h',CHAR_H);const m=gl.scene;npc.ph.forEach(c=>c.visible=false);npc.hold.add(m);npcM=m;applyNpcSet();
@@ -481,7 +538,7 @@ tgt.lerp(_v.set(px,pz,py),Math.min(1,dt*8));cam.position.set(tgt.x+20,tgt.y+20,t
 if(Math.abs(cam.zoom-zoom)>.001){cam.zoom+=(zoom-cam.zoom)*Math.min(1,dt*12);cam.updateProjectionMatrix()}
 const zs=Math.max(9,Math.min(16,12/cam.zoom));if(Math.abs(sc_.right-zs)>.25){sc_.left=sc_.bottom=-zs;sc_.right=sc_.top=zs;sc_.updateProjectionMatrix();sd=40}
 if(vsp>.01||_v.distanceToSquared(tgt)>1e-4||Math.abs(cam.zoom-zoom)>.001)sd=12;if(sd>0){R.shadowMap.needsUpdate=true;sd--}
-npcTick(dt,t);grassTick(t);mmTick(dt);popTick(now);dayNight(dt,t);R.render(scene,cam);requestAnimationFrame(frame)}
+npcTick(dt,t);wanderTick(dt,t);if(wMoving)R.shadowMap.needsUpdate=true;grassTick(t);mmTick(dt);popTick(now);dayNight(dt,t);R.render(scene,cam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 /* ---- model & aset: impor GLB untuk NPC / bangunan / objek, dengan skala, arah, tinggi ---- */
 function fitModel(gl,mode,val){const m=gl.scene;gl.animations.forEach(c=>{c.tracks=c.tracks.filter(t=>!/hips.*\.position$/i.test(t.name))});m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=!o.isSkinnedMesh}});m.scale.setScalar(1);m.position.set(0,0,0);m.updateMatrixWorld(true);
@@ -527,7 +584,7 @@ else{const k=msCur;await sv(k);parseG(buf,gl=>{makeCustom(k,gl);rebuildCustom(k)
 gid('msDel').onclick=()=>{if(msCur=='npc'){MSET.npc={s:1,yaw:0,y:0};msSave();idbP('npc',null).catch(()=>{});if(npcM){npc.hold.remove(npcM);npcM=npcMix=npcIdle=npcWave=null;npc.ph.forEach(c=>c.visible=true);if(ASSET.npc&&ASSET.npc.ok)setupNpc(ASSET.npc.g)}applyNpcSet();msShow();hint('NPC kembali ke bawaan')}
 else{const k=msCur;if(!confirm('Hapus objek ini beserta semua yang sudah dibangun?'))return;rp=1;builds.filter(b=>b.k==k).forEach(b=>removeAt(b.i,b.j));rp=0;delete CM[k];delete MSET.c[k];msSave();idbP(k,null).catch(()=>{});const n=BI.findIndex(x=>x[0]==k);if(n>=0)BI.splice(n,1);renderBP();if(bsel==k)setSel('house');msCur='npc';msOpts();msShow()}};
 /* ---- sistem loading aset ---- */
-const ASSET={},fileP={},FILES=[['char',GLB],['idle','karakter/idle.glb'],['run','karakter/running.glb'],['npc','karakter/npc.glb'],['rumah1','building/rumah1.glb'],['rumah2','building/rumah2.glb'],['rumah3','building/rumah3.glb'],['rumah4','building/rumah4.glb'],['rumah5','building/rumah5.glb']];
+const ASSET={},fileP={},FILES=[['char',GLB],['idle','karakter/idle.glb'],['run','karakter/running.glb'],['npc','karakter/npc.glb'],['npc2','karakter/npc2.glb'],['npc3','karakter/npc3.glb'],['npc4','karakter/npc4.glb'],['rumah1','building/rumah1.glb'],['rumah2','building/rumah2.glb'],['rumah3','building/rumah3.glb'],['rumah4','building/rumah4.glb'],['rumah5','building/rumah5.glb']];
 const LD=document.getElementById('ld'),LF=document.getElementById('ldf'),LP=document.getElementById('ldp'),LMsg=document.getElementById('ldm'),RT=document.getElementById('rt');
 function updP(){const p=FILES.reduce((a,[k])=>a+(fileP[k]||0),0)/FILES.length;LF.style.width=p*100+'%';LP.textContent=Math.round(p*100)+'%'}
 function hideLD(){LD.classList.add('off');setTimeout(()=>{LD.style.display='none'},600)}
@@ -536,7 +593,7 @@ const GLBC={},GLBK={},ANIM_ONLY={idle:1,run:1};
 function loadGLB(k,u){(GLBK[u]||(GLBK[u]=new Set())).add(k);
 if(!GLBC[u])GLBC[u]=new Promise(res=>GL.load(u,g=>{ANIM_ONLY[k]?animOnly(g):shrinkGL(g);res({ok:1,g})},e=>{if(e.total){GLBK[u].forEach(x=>fileP[x]=e.loaded/e.total);updP()}},err=>{console.warn('[aset] GAGAL memuat '+u+' ('+k+'):',err&&err.message||err);delete GLBC[u];res({ok:0,u})}));
 return GLBC[u].then(r=>{fileP[k]=1;updP();return r})}
-function applyAssets(){if(ASSET.houseNpc&&ASSET.houseNpc.ok)setupNpcHouse(ASSET.houseNpc.g);if(ASSET.npc&&ASSET.npc.ok&&!npcM)setupNpc(ASSET.npc.g);if(ASSET.char&&ASSET.char.ok&&!chr)setupChar(ASSET.char.g);else loadIdle(chr);
+function applyAssets(){setupWanderers();if(ASSET.houseNpc&&ASSET.houseNpc.ok)setupNpcHouse(ASSET.houseNpc.g);if(ASSET.npc&&ASSET.npc.ok&&!npcM)setupNpc(ASSET.npc.g);if(ASSET.char&&ASSET.char.ok&&!chr)setupChar(ASSET.char.g);else loadIdle(chr);
 const mapR={rumah1:'c_rumah1',rumah2:'c_rumah2',rumah3:'c_rumah3',rumah4:'c_rumah4',rumah5:'c_rumah5'};
 ['rumah1','rumah2','rumah3','rumah4','rumah5'].forEach(k=>{const ck=mapR[k];if(ASSET[k]&&ASSET[k].ok&&!CM[ck])makeCustom(ck,ASSET[k].g);else if(ASSET[k]&&!ASSET[k].ok&&!CM[ck]&&HOUSE_SPOTS.some(s=>s.k==ck)){CM[ck]=mkB('house');console.warn('[rumah] '+k+'.glb GAGAL dimuat → memakai rumah bawaan sementara. Cek nama file/folder building/');hint('Gagal memuat building/'+k+'.glb');resolvePend()}});
 autoHouses()}
